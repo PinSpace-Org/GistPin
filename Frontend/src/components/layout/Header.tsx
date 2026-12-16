@@ -6,7 +6,7 @@ import Image from "next/image";
 
 export default function Header() {
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-around  bg-[--header-background] backdrop-blur-sm">
+    <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-around  bg-[#111827]/80 backdrop-blur-sm">
       <Link href="/" className="flex items-center ">
         <Image
           src="/gistPin-header-logo.png"
