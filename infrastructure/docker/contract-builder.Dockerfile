@@ -8,7 +8,7 @@ RUN groupadd -g 1000 builder && useradd -u 1000 -g builder -m builder
 WORKDIR /workspace
 RUN chown -R builder:builder /workspace
 
-USER builder
+USER 1000
 COPY --chown=builder:builder . .
 
 RUN cargo build --release --target wasm32v1-none

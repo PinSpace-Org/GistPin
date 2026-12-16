@@ -1,7 +1,8 @@
 FROM postgres:16-alpine
 
+# Non-secret defaults only. POSTGRES_PASSWORD must be supplied at run time
+# (docker run -e, a Compose `environment:` entry or a secret).
 ENV POSTGRES_USER=gistpin \
-    POSTGRES_PASSWORD=gistpin \
     POSTGRES_DB=gistpin
 
 # Custom init scripts run in alphabetical order on first start
