@@ -21,7 +21,9 @@ export class GistsController {
   constructor(private readonly gistsService: GistsService) {}
 
   @Post()
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Throttle({
+    default: { limit: () => Number(process.env.THROTTLE_POST_LIMIT ?? 10), ttl: 60000 },
+  })
   @ApiOperation({ summary: 'Post a new anonymous gist at a location' })
   @ApiCreatedResponse({ description: 'The created gist', type: Gist })
   @ApiTooManyRequestsResponse({ description: 'Rate limit exceeded' })
@@ -77,7 +79,9 @@ export class GistsController {
   }
 
   @Post(':id/report')
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({
+    default: { limit: () => Number(process.env.THROTTLE_REPORT_LIMIT ?? 5), ttl: 60000 },
+  })
   @ApiOperation({ summary: 'Report a gist for review' })
   @ApiParam({ name: 'id', description: 'Gist UUID' })
   @ApiOkResponse({ description: 'The gist report count after this report' })

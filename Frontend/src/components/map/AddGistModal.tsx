@@ -18,7 +18,14 @@ export default function AddGistModal({
   const [isLoading, setIsLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const submitTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Cancel any pending submit when the component unmounts.
+  useEffect(() => {
+    return () => {
+      if (submitTimeout.current) clearTimeout(submitTimeout.current);
+    };
+  }, []);
 
   // Move focus into the dialog when it opens and restore it on close.
   useEffect(() => {
@@ -37,7 +44,7 @@ export default function AddGistModal({
     if (!isOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isLoading) {
         event.preventDefault();
         onClose();
         return;
@@ -67,13 +74,14 @@ export default function AddGistModal({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isLoading, onClose]);
 
   const handleSubmit = () => {
     if (!content.trim()) return;
 
     setIsLoading(true);
-    setTimeout(() => {
+    submitTimeout.current = setTimeout(() => {
+      submitTimeout.current = null;
       onAddGist(content);
       setContent('');
       setIsLoading(false);
@@ -89,7 +97,7 @@ export default function AddGistModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="absolute inset-0 z-[1000] flex items-end justify-center bg-black/60"
-          onClick={onClose}
+          onClick={isLoading ? undefined : onClose}
         >
           <motion.div
             ref={dialogRef}

@@ -3,6 +3,9 @@ name = "gistpin-contracts"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.84"
+description = "Soroban smart contracts for GistPin"
+license = "MIT"
+repository = "https://github.com/PinSpace-Org/GistPin"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
