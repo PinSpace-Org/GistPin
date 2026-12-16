@@ -17,7 +17,11 @@ ENV GIT_SHA=${GIT_COMMIT:-unknown}
 ENV BUILD_DATE=${BUILD_TIMESTAMP:-unknown}
 ENV DEPLOYED_BY=${BUILT_BY:-unknown}
 
-# Install necessary tools
+# Install necessary tools.
+# Versions float on purpose: Alpine removes superseded package revisions from
+# its repositories, so exact pins break the build. The base image tag fixes the
+# release branch.
+# hadolint ignore=DL3018
 RUN apk add --no-cache \
     bash \
     curl \
@@ -30,8 +34,8 @@ RUN apk add --no-cache \
     ca-certificates
 
 # Create non-root user for security
-RUN addgroup -S infra && adduser -S infra -G infra
-USER infra
+RUN addgroup -S infra && adduser -S -u 10001 infra -G infra
+USER 10001
 
 # Create working directory
 WORKDIR /infra
