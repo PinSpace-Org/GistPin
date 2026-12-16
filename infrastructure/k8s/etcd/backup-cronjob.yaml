@@ -33,6 +33,13 @@ spec:
           containers:
             - name: backup
               image: bitnami/etcd:3.5
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "256Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"
               env:
                 - name: ETCDCTL_API
                   value: "3"

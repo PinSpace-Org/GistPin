@@ -37,18 +37,39 @@ spec:
       initContainers:
         - name: init-db-check
           image: postgres:16-alpine
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
           command: ["sh", "/scripts/wait-for-db.sh"]
           volumeMounts:
             - name: init-scripts
               mountPath: /scripts
         - name: init-redis-check
           image: redis:7-alpine
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
           command: ["sh", "/scripts/wait-for-redis.sh"]
           volumeMounts:
             - name: init-scripts
               mountPath: /scripts
         - name: init-migrations
           image: gistpin/migrate:latest
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
           env:
             - name: DATABASE_URL
               valueFrom:
@@ -58,6 +79,13 @@ spec:
       containers:
         - name: backend
           image: gistpin/backend:latest
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
           ports:
             - containerPort: 8080
 ---
