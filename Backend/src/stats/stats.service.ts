@@ -106,7 +106,7 @@ export class StatsService {
     >(
       `
       WITH buckets AS (
-        SELECT generate_series(date_trunc('${query.bucket}', $1::timestamptz), $2::timestamptz, $3::interval) AS bucket
+        SELECT generate_series(date_trunc($4::text, $1::timestamptz), $2::timestamptz, $3::interval) AS bucket
       )
       SELECT
         b.bucket,
@@ -115,12 +115,12 @@ export class StatsService {
         COUNT(g.id) FILTER (WHERE g.author_address IS NULL) AS anonymous
       FROM buckets b
       LEFT JOIN gists g
-        ON date_trunc('${query.bucket}', g.created_at) = b.bucket
+        ON date_trunc($4::text, g.created_at) = b.bucket
         AND g.created_at >= $1 AND g.created_at < $2
       GROUP BY b.bucket
       ORDER BY b.bucket
       `,
-      [from, to, interval],
+      [from, to, interval, query.bucket],
     );
 
     return rows.map((row) => ({
@@ -211,12 +211,14 @@ export class StatsService {
       params.push(query.type);
       typeClause = `AND event_type = $${params.length}`;
     }
+    params.push(query.bucket);
+    const bucketParam = params.length;
 
     const rows = await this.dataSource.query<
       Array<{ bucket: Date; event_type: string; count: string }>
     >(
       `
-      SELECT date_trunc('${query.bucket}', observed_at) AS bucket, event_type, COUNT(*) AS count
+      SELECT date_trunc($${bucketParam}::text, observed_at) AS bucket, event_type, COUNT(*) AS count
       FROM indexed_events
       WHERE observed_at >= $1 AND observed_at < $2 ${typeClause}
       GROUP BY bucket, event_type
