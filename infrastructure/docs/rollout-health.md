@@ -2,7 +2,7 @@
 
 > **Issue:** [#1132](https://github.com/PinSpace-Org/GistPin/issues/1132)
 
-This document explains the rollout health validation system for Kubernetes deployments in GasGuard. The system automatically validates rolling updates and triggers rollback if health thresholds are exceeded.
+This document explains the rollout health validation system for Kubernetes deployments in GistPin. The system automatically validates rolling updates and triggers rollback if health thresholds are exceeded.
 
 ---
 

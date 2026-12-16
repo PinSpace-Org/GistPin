@@ -2,7 +2,7 @@
 
 > **Issue:** [#1133](https://github.com/PinSpace-Org/GistPin/issues/1133)
 
-This document describes the sensitive output masking policy for all Terraform configurations in GasGuard. All outputs containing credentials, secrets, or private keys must be explicitly marked with `sensitive = true`.
+This document describes the sensitive output masking policy for all Terraform configurations in GistPin. All outputs containing credentials, secrets, or private keys must be explicitly marked with `sensitive = true`.
 
 ---
 
@@ -27,7 +27,7 @@ The following outputs are defined in `infrastructure/terraform/sensitive-outputs
 |-------------|------|-------------|----------------|
 | `db_password` | string | Database master password | Full database access |
 | `db_connection_string` | string | Complete DB URL with credentials | Full database access |
-| `api_key` | string | GasGuard API key | API abuse, data access |
+| `api_key` | string | GistPin API key | API abuse, data access |
 | `internal_api_secret` | string | HMAC signing secret | Request forgery |
 | `jwt_secret` | string | JWT signing secret | Authentication bypass |
 | `session_encryption_key` | string | Session data encryption key | Session hijacking |
