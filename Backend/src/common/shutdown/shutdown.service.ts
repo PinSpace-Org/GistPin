@@ -70,12 +70,9 @@ export class ShutdownService {
 
     this.logger.log(`Shutdown complete in ${Date.now() - start}ms`);
 
-    // Only force exit on the success path — if shutdown errored, leave
-    // the platform's supervisor (K8s, systemd) to terminte us so we get
-    // crash visibility rather than masking the underlying error.
-    if (cleanShutdown) {
-      process.exit(0);
-    }
+    // Always terminate: exit 0 on a clean shutdown, 1 if any step failed so
+    // the supervisor sees the failure instead of a zombie process.
+    process.exit(cleanShutdown ? 0 : 1);
   }
 
   /** Test-only hook: reset internal guard so the service can be re-used. */

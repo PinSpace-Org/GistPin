@@ -3,11 +3,14 @@ import { Interval } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { SorobanService } from '../soroban/soroban.service';
+import { SorobanService, GistRegistryEvent } from '../soroban/soroban.service';
 import { GistRepository, PG_UNIQUE_VIOLATION } from '../gists/gist.repository';
 import { GeoService } from '../geo/geo.service';
 import { IndexerState } from './indexer-state.entity';
 import { EventLogRepository } from './event-log.repository';
+
+/** Permanently invalid event: safe to skip. Any other error is treated as transient. */
+class MalformedEventError extends Error {}
 
 @Injectable()
 export class IndexerService {
@@ -56,15 +59,6 @@ export class IndexerService {
       let highestProcessedLedger = lastProcessedLedger;
 
       for (const event of events) {
-        /*
-         * Advance the cursor based on the ledger regardless
-         * of whether this individual event can be processed.
-         *
-         * This prevents one malformed event from permanently
-         * wedging the indexer.
-         */
-        highestProcessedLedger = Math.max(highestProcessedLedger, event.ledger);
-
         // Log every decoded event — including types handleEvent doesn't
         // otherwise persist to the gists table — so stats can be derived
         // from the log alone. Isolated from handleEvent's own
@@ -83,12 +77,21 @@ export class IndexerService {
         try {
           await this.handleEvent(event);
         } catch (err) {
-          this.logger.warn(
-            `Skipping event at ledger ${event.ledger}: ${
-              err instanceof Error ? err.message : String(err)
-            }`,
-          );
+          const message = err instanceof Error ? err.message : String(err);
+          if (!(err instanceof MalformedEventError)) {
+            // Transient failure: stop here so the event is retried next poll.
+            this.logger.warn(`Stopping at event in ledger ${event.ledger}: ${message}`);
+            highestProcessedLedger = Math.max(
+              lastProcessedLedger,
+              Math.min(highestProcessedLedger, event.ledger - 1),
+            );
+            break;
+          }
+          // Malformed events are skipped so they cannot wedge the indexer.
+          this.logger.warn(`Skipping event at ledger ${event.ledger}: ${message}`);
         }
+
+        highestProcessedLedger = Math.max(highestProcessedLedger, event.ledger);
       }
 
       if (highestProcessedLedger > lastProcessedLedger) {
@@ -113,15 +116,15 @@ export class IndexerService {
    * Event-specific persistence can be moved into a
    * dedicated persistence handler when that issue lands.
    */
-  private async handleEvent(event: any): Promise<void> {
+  private async handleEvent(event: GistRegistryEvent): Promise<void> {
     switch (event.type) {
       case 'gist_posted': {
         const { gist } = event;
         if (!gist) {
-          throw new Error(`Missing gist payload for ${event.type} event`);
+          throw new MalformedEventError(`Missing gist payload for ${event.type} event`);
         }
         if (!gist.gistId || !gist.locationCell) {
-          throw new Error(`Malformed gist event at ledger ${event.ledger}`);
+          throw new MalformedEventError(`Malformed gist event at ledger ${event.ledger}`);
         }
         const alreadyIndexed = await this.gistRepository.existsByStellarGistId(gist.gistId);
         if (alreadyIndexed) {
@@ -154,7 +157,7 @@ export class IndexerService {
       case 'gist_edited': {
         const { gist } = event;
         if (!gist?.gistId) {
-          throw new Error(`Malformed gist_edited event at ledger ${event.ledger}`);
+          throw new MalformedEventError(`Malformed gist_edited event at ledger ${event.ledger}`);
         }
         await this.gistRepository.updateContentHash(gist.gistId, gist.contentHash);
         this.logger.debug(`Indexed gist_edited: ${gist.gistId}`);
@@ -187,7 +190,7 @@ export class IndexerService {
       }
 
       default:
-        this.logger.debug(`Skipping non-indexable event: ${event.type}`);
+        this.logger.debug(`Skipping non-indexable event: ${(event as { type: string }).type}`);
     }
   }
 
