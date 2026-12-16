@@ -183,7 +183,9 @@ describe('SorobanService (live mode, mocked RPC)', () => {
         hidden: false,
         author: null,
       };
-      mockServer.simulateTransaction.mockResolvedValue(simulationOk({ gists: [record, record], next_cursor: 2 }));
+      mockServer.simulateTransaction.mockResolvedValue(
+        simulationOk({ gists: [record, record], next_cursor: 2 }),
+      );
 
       const result = await service.listGistsByCell('cell', 0, 10);
 
