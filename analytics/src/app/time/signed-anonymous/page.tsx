@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DateRangePicker } from '@/components/DateRangePicker';
 import { BucketSelector } from '@/components/BucketSelector';
@@ -12,9 +13,24 @@ import { EmptyState } from '@/components/EmptyState';
 import { useGistsTimeseries } from '@/hooks';
 
 export default function SignedAnonymousOverTimePage() {
-  const [from, setFrom] = useState(() => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
-  const [to, setTo] = useState(() => new Date().toISOString());
-  const [bucket, setBucket] = useState<'hour' | 'day'>('hour');
+  // useSearchParams needs a Suspense boundary for static rendering.
+  return (
+    <Suspense fallback={null}>
+      <SignedAnonymousOverTime />
+    </Suspense>
+  );
+}
+
+function SignedAnonymousOverTime() {
+  const searchParams = useSearchParams();
+  const [defaults] = useState(() => ({
+    from: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    to: new Date().toISOString(),
+  }));
+  // DateRangePicker and BucketSelector write their selection to the URL.
+  const from = searchParams.get('from') ?? defaults.from;
+  const to = searchParams.get('to') ?? defaults.to;
+  const bucket: 'hour' | 'day' = searchParams.get('bucket') === 'day' ? 'day' : 'hour';
 
   const { data, isLoading, error, refetch } = useGistsTimeseries(
     { from, to, bucket },
