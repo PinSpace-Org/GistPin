@@ -51,8 +51,12 @@ fi
 log "Verification passed ✓"
 
 # Verify attestations if SBOM attestation exists
-cosign verify-attestation \
+if cosign verify-attestation \
   --type custom \
-  "${IMAGE}" 2>/dev/null && log "Attestations verified ✓" || log "No attestations found (non-blocking)"
+  "${IMAGE}" 2>/dev/null; then
+  log "Attestations verified ✓"
+else
+  log "No attestations found (non-blocking)"
+fi
 
 log "Image signature and attestations verified: ${IMAGE}"
