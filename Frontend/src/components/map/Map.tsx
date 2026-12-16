@@ -110,7 +110,7 @@ export default function Map() {
         // 3. Animation props for pulsing effect
         animate={{ scale: [1, 1.1, 1] }}
         transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-        className="absolute top-1/2 left-8 -translate-y-1/2 z-[1000] flex items-center justify-center w-16 h-16  bg-gradient-to-r from-purple-600 via-blue-600 to-navy-400 
+        className="absolute top-1/2 left-8 -translate-y-1/2 z-[1000] flex items-center justify-center w-16 h-16  bg-gradient-to-r from-purple-600 via-blue-600 to-blue-900 
                             bg-[size:200%_auto] 
                             hover:bg-[position:100%_center] 
                     transition-all duration-500 ease-in-out disabled:bg-blue-400 disabled:cursor-not-allowed text-white rounded-full shadow-lg hover:bg-blue-700"
