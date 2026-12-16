@@ -241,6 +241,15 @@ impl GistRegistry {
             .get(&DataKey::CellIndex(location_cell))
             .unwrap_or_else(|| Vec::new(&env));
 
+        // A zero limit can never make progress; return an empty page rather
+        // than echoing `cursor` back forever.
+        if limit == 0 {
+            return GistPage {
+                gists: Vec::new(&env),
+                next_cursor: None,
+            };
+        }
+
         let now = env.ledger().timestamp();
         let mut results = Vec::new(&env);
         let mut count: u32 = 0;
@@ -792,6 +801,32 @@ mod tests {
 
         let page3 = client.list_gists_by_cell(&location, &4, &2).gists;
         assert_eq!(page3.len(), 1);
+    }
+
+    #[test]
+    fn listing_with_zero_limit_returns_empty_page_without_cursor() {
+        let env = Env::default();
+        let client = setup(&env);
+
+        let location = cell(&env, "r3gx");
+        client.post_gist(&None, &location, &cell(&env, "Qm"), &None);
+
+        let page = client.list_gists_by_cell(&location, &0, &0);
+        assert_eq!(page.gists.len(), 0);
+        assert_eq!(page.next_cursor, None);
+    }
+
+    #[test]
+    fn listing_with_cursor_past_the_end_returns_empty_page() {
+        let env = Env::default();
+        let client = setup(&env);
+
+        let location = cell(&env, "r3gx");
+        client.post_gist(&None, &location, &cell(&env, "Qm"), &None);
+
+        let page = client.list_gists_by_cell(&location, &1000, &10);
+        assert_eq!(page.gists.len(), 0);
+        assert_eq!(page.next_cursor, None);
     }
 
     #[test]
