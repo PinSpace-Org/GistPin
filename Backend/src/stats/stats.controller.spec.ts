@@ -48,7 +48,9 @@ describe('StatsController', () => {
       QueryTimeseriesDto,
     );
 
-    await expect(controller.getGistsTimeseries(query)).resolves.toEqual([{ bucket: 'b', count: 1 }]);
+    await expect(controller.getGistsTimeseries(query)).resolves.toEqual([
+      { bucket: 'b', count: 1 },
+    ]);
     expect(query).toBeInstanceOf(QueryTimeseriesDto);
     expect(service.getGistsTimeseries).toHaveBeenCalledWith(query);
   });
@@ -95,7 +97,10 @@ describe('StatsController', () => {
 
     it('rejects a timeseries query whose range is not an ISO 8601 date', async () => {
       await expect(
-        parse({ from: 'yesterday', to: '2026-01-02T00:00:00.000Z', bucket: 'day' }, QueryTimeseriesDto),
+        parse(
+          { from: 'yesterday', to: '2026-01-02T00:00:00.000Z', bucket: 'day' },
+          QueryTimeseriesDto,
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
