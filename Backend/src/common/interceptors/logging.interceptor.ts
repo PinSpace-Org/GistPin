@@ -12,7 +12,7 @@ export class LoggingInterceptor implements NestInterceptor {
     const res = context.switchToHttp().getResponse<Response>();
     const { method, url, ip } = req;
 
-    if (url.startsWith('/health')) {
+    if (/^\/(v\d+\/)?health(\?|$)/.test(url)) {
       return next.handle();
     }
 

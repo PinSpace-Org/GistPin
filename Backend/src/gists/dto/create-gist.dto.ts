@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsInt,
+  IsNotEmpty,
   IsLatitude,
   IsLongitude,
   IsOptional,
@@ -19,6 +20,7 @@ export class CreateGistDto {
   })
   @IsString()
   @MaxLength(280)
+  @IsNotEmpty()
   content: string;
 
   @ApiProperty({ description: 'Latitude of the gist location', example: 9.0579 })

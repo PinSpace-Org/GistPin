@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ApiOperation, ApiTags, ApiOkResponse } from '@nestjs/swagger';
@@ -43,6 +43,7 @@ const healthResponseSchema = {
 @ApiTags('health')
 @Controller({ path: 'health', version: '1' })
 export class HealthController {
+  private readonly logger = new Logger(HealthController.name);
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   @Get()
@@ -57,11 +58,13 @@ export class HealthController {
 
     const allOk = database.status === 'ok' && postgis.status === 'ok';
 
-    return {
+    const body: HealthResponse = {
       status: allOk ? 'ok' : 'degraded',
       timestamp: new Date().toISOString(),
       services: { database, postgis },
     };
+    if (!allOk) throw new ServiceUnavailableException(body);
+    return body;
   }
 
   private async checkDatabase(): Promise<ServiceStatus> {
@@ -69,7 +72,8 @@ export class HealthController {
       await this.dataSource.query('SELECT 1');
       return { status: 'ok' };
     } catch (err) {
-      return { status: 'error', message: (err as Error).message };
+      this.logger.error('Database health check failed', (err as Error).stack);
+      return { status: 'error', message: 'database unavailable' };
     }
   }
 
@@ -80,7 +84,8 @@ export class HealthController {
       );
       return { status: 'ok', message: `PostGIS ${result[0].version}` };
     } catch (err) {
-      return { status: 'error', message: (err as Error).message };
+      this.logger.error('PostGIS health check failed', (err as Error).stack);
+      return { status: 'error', message: 'database unavailable' };
     }
   }
 }

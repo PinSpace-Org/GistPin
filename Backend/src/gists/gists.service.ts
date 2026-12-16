@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { CreateGistDto } from './dto/create-gist.dto';
@@ -34,7 +34,10 @@ export class GistsService {
   ) {}
 
   async create(dto: CreateGistDto): Promise<Gist> {
-    const content = stripHtml(dto.content);
+    const content = stripHtml(dto.content).trim();
+    if (!content) {
+      throw new BadRequestException('content must not be empty');
+    }
     const locationCell = this.geoService.encode(dto.lat, dto.lon);
 
     const { cid } = await this.ipfsService.pinJson({
