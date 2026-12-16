@@ -1,5 +1,12 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
+/** node-postgres returns bigint columns as strings; expose them as numbers. */
+const bigintToNumber = {
+  to: (value?: number | null) => value,
+  from: (value?: string | number | null) =>
+    value === null || value === undefined ? value : Number(value),
+};
+
 /**
  * Append-only log of every decoded on-chain event, including event types
  * that don't otherwise mutate the `gists` table. Lets stats endpoints
@@ -18,7 +25,7 @@ export class IndexedEvent {
   @Column({ name: 'event_id', unique: true })
   eventId: string;
 
-  @Column({ type: 'bigint' })
+  @Column({ type: 'bigint', transformer: bigintToNumber })
   ledger: number;
 
   @Index()
