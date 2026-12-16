@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Gist } from '../gists/entities/gist.entity';
 import { IndexerState } from '../indexer/indexer-state.entity';
+import { IndexedEvent } from '../indexer/indexed-event.entity';
 
 @Module({
   imports: [
@@ -16,7 +17,7 @@ import { IndexerState } from '../indexer/indexer-state.entity';
         username: config.get<string>('DATABASE_USER', 'gist'),
         password: config.get<string>('DATABASE_PASSWORD', 'gist'),
         database: config.get<string>('DATABASE_NAME', 'gist'),
-        entities: [Gist, IndexerState],
+        entities: [Gist, IndexerState, IndexedEvent],
         migrations: [__dirname + '/migrations/*{.ts,.js}'],
         migrationsRun: false,
         synchronize: false,
