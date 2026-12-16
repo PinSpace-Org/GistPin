@@ -14,6 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
+  ),
   title: "GistPin — Location-Aware Micro-Messaging on Stellar",
   description:
     "Post short, anonymous, geotagged messages (\"gists\") anchored to real-world coordinates, and discover hyperlocal tips, alerts, and conversations happening around you.",
@@ -25,6 +28,15 @@ export const metadata: Metadata = {
     description:
       "Anonymous, hyperlocal messaging anchored on the Stellar network.",
     type: "website",
+    url: "/",
+    images: [{ url: "/gistPin-header-logo.png", alt: "GistPin" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "GistPin — Location-Aware Micro-Messaging on Stellar",
+    description:
+      "Anonymous, hyperlocal messaging anchored on the Stellar network.",
+    images: ["/gistPin-header-logo.png"],
   },
 };
 
