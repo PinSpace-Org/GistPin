@@ -53,6 +53,8 @@ pub enum GistError {
     AnonymousImmutable = 8,
     /// This reporter has already reported this gist.
     AlreadyReported = 9,
+    /// `location_cell` or `content_hash` is empty or too long.
+    InvalidInput = 10,
 }
 
 // ---------------------------------------------------------------------------
@@ -136,6 +138,15 @@ impl GistRegistry {
         content_hash: String,
         ttl_secs: Option<u64>,
     ) -> Result<u64, GistError> {
+        // --- input bounds (#1857) ------------------------------------------
+        if location_cell.len() == 0
+            || location_cell.len() > 12
+            || content_hash.len() == 0
+            || content_hash.len() > 100
+        {
+            return Err(GistError::InvalidInput);
+        }
+
         let now = env.ledger().timestamp();
 
         // --- lifespan bounds (#876) ---------------------------------------
@@ -331,6 +342,8 @@ impl GistRegistry {
             .get(&DataKey::Gist(gist_id))
             .ok_or(GistError::NotFound)?;
         env.storage().persistent().remove(&DataKey::Gist(gist_id));
+        // Reporter markers (`Reported(id, reporter)`) cannot be enumerated and are left to expire.
+        env.storage().persistent().remove(&DataKey::Reports(gist_id));
         Self::remove_from_cell_index(&env, &gist.location_cell, gist_id);
         env.events()
             .publish((Symbol::new(&env, "gist_removed"),), gist_id);
@@ -352,6 +365,7 @@ impl GistRegistry {
             return Err(GistError::AlreadyReported);
         }
         env.storage().persistent().set(&reported_key, &true);
+        Self::bump_persistent(&env, &reported_key);
         let key = DataKey::Reports(gist_id);
         let count: u32 = env.storage().persistent().get(&key).unwrap_or(0) + 1;
         env.storage().persistent().set(&key, &count);
@@ -394,6 +408,8 @@ impl GistRegistry {
     pub fn delete_gist(env: Env, gist_id: u64) -> Result<(), GistError> {
         let gist = Self::load_authored(&env, gist_id)?;
         env.storage().persistent().remove(&DataKey::Gist(gist_id));
+        // Reporter markers (`Reported(id, reporter)`) cannot be enumerated and are left to expire.
+        env.storage().persistent().remove(&DataKey::Reports(gist_id));
         Self::remove_from_cell_index(&env, &gist.location_cell, gist_id);
         env.events()
             .publish((Symbol::new(&env, "gist_deleted"),), gist_id);
@@ -433,6 +449,7 @@ impl GistRegistry {
             }
         }
         env.storage().persistent().set(&idx_key, &kept);
+        Self::bump_persistent(env, &idx_key);
     }
 
     /// Require that the call is authorized by the configured moderator.
@@ -474,6 +491,7 @@ impl GistRegistry {
         env.storage()
             .persistent()
             .set(&DataKey::Gist(gist_id), &gist);
+        Self::bump_persistent(env, &DataKey::Gist(gist_id));
         Ok(())
     }
 }
