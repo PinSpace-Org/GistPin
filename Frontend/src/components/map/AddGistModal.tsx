@@ -18,6 +18,7 @@ export default function AddGistModal({
   const [isLoading, setIsLoading] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   // Move focus into the dialog when it opens and restore it on close.
   useEffect(() => {
@@ -39,6 +40,28 @@ export default function AddGistModal({
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
+        return;
+      }
+
+      // Keep Tab / Shift+Tab inside the dialog.
+      if (event.key === 'Tab') {
+        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+          'textarea, button:not([disabled])'
+        );
+        if (!focusable || focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        if (!dialogRef.current?.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -69,6 +92,7 @@ export default function AddGistModal({
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="add-gist-title"
@@ -95,8 +119,15 @@ export default function AddGistModal({
               onChange={(e) => setContent(e.target.value)}
               placeholder="What's the gist? (max 280 characters)"
               maxLength={280}
+              aria-describedby="gist-content-count"
               className="w-full p-3 border rounded-lg h-28 bg-gray-50 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <p
+              id="gist-content-count"
+              className="mt-1 text-right text-sm text-gray-500 dark:text-gray-400"
+            >
+              {content.length}/280
+            </p>
             <button
               onClick={handleSubmit}
               disabled={isLoading}
