@@ -9,6 +9,13 @@ spec:
       containers:
       - name: migration-runner
         image: postgres:15
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
         command: ["echo", "Running database migrations... Done!"]
         env:
         - name: DATABASE_URL

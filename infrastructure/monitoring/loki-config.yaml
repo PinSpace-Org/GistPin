@@ -86,6 +86,13 @@ spec:
       containers:
         - name: loki
           image: grafana/loki:3.0.0
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
           args:
             - -config.file=/etc/loki/loki.yaml
           ports:
