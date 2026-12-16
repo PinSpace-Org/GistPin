@@ -21,9 +21,9 @@ variable "waf_bot_priority" {
 }
 
 # WAF ACL with geo-blocking and bot control managed rules
-resource "aws_wafv2_web_acl" "gasguard_geo_acl" {
-  name        = "gasguard-geo-bot-rules-${var.environment}"
-  description = "WAF ACL with geo-blocking and AWS Bot Control for GasGuard"
+resource "aws_wafv2_web_acl" "gistpin_geo_acl" {
+  name        = "gistpin-geo-bot-rules-${var.environment}"
+  description = "WAF ACL with geo-blocking and AWS Bot Control for GistPin"
   scope       = "REGIONAL"
 
   default_action {
@@ -84,12 +84,12 @@ resource "aws_wafv2_web_acl" "gasguard_geo_acl" {
 
   visibility_config {
     cloudwatch_metrics_enabled = true
-    metric_name                = "GasGuardGeoACL"
+    metric_name                = "GistPinGeoACL"
     sampled_requests_enabled   = true
   }
 
   tags = {
-    Name        = "gasguard-geo-bot-rules"
+    Name        = "gistpin-geo-bot-rules"
     Environment = var.environment
     ManagedBy   = "terraform"
     Issue       = "1131"
@@ -97,15 +97,15 @@ resource "aws_wafv2_web_acl" "gasguard_geo_acl" {
 }
 
 # Associate WAF ACL with the Application Load Balancer
-resource "aws_wafv2_web_acl_association" "gasguard_alb_association" {
+resource "aws_wafv2_web_acl_association" "gistpin_alb_association" {
   resource_arn = var.alb_arn
-  web_acl_arn  = aws_wafv2_web_acl.gasguard_geo_acl.arn
+  web_acl_arn  = aws_wafv2_web_acl.gistpin_geo_acl.arn
 }
 
 # Logging configuration — send WAF logs to CloudWatch or S3
-resource "aws_wafv2_web_acl_logging_configuration" "gasguard_geo_logging" {
+resource "aws_wafv2_web_acl_logging_configuration" "gistpin_geo_logging" {
   log_destination_configs = [aws_cloudwatch_log_group.waf_logs.arn]
-  resource_arn            = aws_wafv2_web_acl.gasguard_geo_acl.arn
+  resource_arn            = aws_wafv2_web_acl.gistpin_geo_acl.arn
 
   logging_filter {
     default_behavior = "DROP"
@@ -123,7 +123,7 @@ resource "aws_wafv2_web_acl_logging_configuration" "gasguard_geo_logging" {
 }
 
 resource "aws_cloudwatch_log_group" "waf_logs" {
-  name              = "/aws/waf/gasguard-${var.environment}"
+  name              = "/aws/waf/gistpin-${var.environment}"
   retention_in_days = 30
 
   tags = {
@@ -134,5 +134,5 @@ resource "aws_cloudwatch_log_group" "waf_logs" {
 
 output "waf_geo_acl_arn" {
   description = "ARN of the WAF geo/bot control ACL"
-  value       = aws_wafv2_web_acl.gasguard_geo_acl.arn
+  value       = aws_wafv2_web_acl.gistpin_geo_acl.arn
 }

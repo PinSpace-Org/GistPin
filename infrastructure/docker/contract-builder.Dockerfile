@@ -1,7 +1,7 @@
-FROM rust:1.82-slim AS builder
+FROM rust:1.84-slim AS builder
 
 RUN rustup target add wasm32v1-none \
- && cargo install soroban-cli --locked
+ && cargo install stellar-cli --locked
 
 RUN groupadd -g 1000 builder && useradd -u 1000 -g builder -m builder
 
