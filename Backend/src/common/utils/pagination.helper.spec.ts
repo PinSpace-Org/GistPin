@@ -45,17 +45,34 @@ describe('PaginationHelper', () => {
   describe('buildResponse', () => {
     const item = (iso: string) => ({ id: iso, created_at: new Date(iso) });
 
-    it('reports hasMore and a cursor for the last item when the page is full', () => {
-      const items = [item('2026-01-03T00:00:00.000Z'), item('2026-01-02T00:00:00.000Z')];
+    it('reports hasMore and a cursor for the last item when an extra row exists', () => {
+      const items = [
+        item('2026-01-03T00:00:00.000Z'),
+        item('2026-01-02T00:00:00.000Z'),
+        item('2026-01-01T00:00:00.000Z'),
+      ];
 
       const res = PaginationHelper.buildResponse(items, 2);
 
-      expect(res.data).toBe(items);
+      expect(res.data).toEqual(items.slice(0, 2));
       expect(res.pagination.count).toBe(2);
       expect(res.pagination.hasMore).toBe(true);
       expect(PaginationHelper.decodeCursor(res.pagination.cursor as string)).toBe(
         '2026-01-02T00:00:00.000Z',
       );
+    });
+
+    it('reports no more pages when the result set is exactly limit rows', () => {
+      const items = [item('2026-01-03T00:00:00.000Z'), item('2026-01-02T00:00:00.000Z')];
+
+      const res = PaginationHelper.buildResponse(items, 2);
+
+      expect(res.data).toEqual(items);
+      expect(res.pagination).toEqual({
+        count: 2,
+        cursor: null,
+        hasMore: false,
+      });
     });
 
     it('reports no more pages and a null cursor when the page is not full', () => {
@@ -74,6 +91,16 @@ describe('PaginationHelper', () => {
       const res = PaginationHelper.buildResponse([], 0);
 
       expect(res.pagination.cursor).toBeNull();
+    });
+
+    it('treats a single extra row as another page without returning it', () => {
+      const items = [item('2026-01-03T00:00:00.000Z'), item('2026-01-02T00:00:00.000Z')];
+
+      const res = PaginationHelper.buildResponse(items, 1);
+
+      expect(res.data).toEqual([items[0]]);
+      expect(res.pagination.hasMore).toBe(true);
+      expect(res.pagination.cursor).not.toBeNull();
     });
   });
 });

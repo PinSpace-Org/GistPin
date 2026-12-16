@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { Gist } from './entities/gist.entity';
@@ -85,7 +85,7 @@ export class GistRepository {
   async findNearby(query: NearbyQuery): Promise<PaginatedResponse<Gist>> {
     const { lat, lon, radiusMeters = 500, limit = 20, cursor, authorAddress } = query;
 
-    const params: unknown[] = [lon, lat, radiusMeters, limit];
+    const params: unknown[] = [lon, lat, radiusMeters, limit + 1];
     const clauses: string[] = [];
 
     clauses.push(`g.expires_at > NOW()`);
@@ -93,7 +93,10 @@ export class GistRepository {
     clauses.push(`g.is_active = true`);
 
     if (cursor) {
-      const decoded = PaginationHelper.decodeCursor(cursor) ?? cursor;
+      const decoded = PaginationHelper.decodeCursor(cursor);
+      if (!decoded) {
+        throw new BadRequestException('Invalid cursor');
+      }
       params.push(decoded);
       clauses.push(`g.created_at < $${params.length}`);
     }
