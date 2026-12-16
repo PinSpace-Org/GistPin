@@ -30,6 +30,7 @@ export const envValidationSchema = Joi.object({
   // IPFS (Pinata) — optional; empty means mock CIDs in dev
   PINATA_API_KEY: Joi.string().allow('').default(''),
   PINATA_SECRET_KEY: Joi.string().allow('').default(''),
+  PINATA_API_URL: Joi.string().uri().default('https://api.pinata.cloud'),
   IPFS_GATEWAY: Joi.string().uri().default('https://gateway.pinata.cloud/ipfs'),
 
   // Retries and cache

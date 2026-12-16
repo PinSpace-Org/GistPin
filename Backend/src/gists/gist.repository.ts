@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { Gist } from './entities/gist.entity';
@@ -62,6 +62,7 @@ export class GistRepository {
       RETURNING
         id, content, location_cell, content_hash,
         stellar_gist_id, tx_hash, author_address, created_at, expires_at, hidden,
+        report_count, is_active,
         ST_X(location::geometry) AS lon,
         ST_Y(location::geometry) AS lat
       `,
@@ -85,7 +86,7 @@ export class GistRepository {
   async findNearby(query: NearbyQuery): Promise<PaginatedResponse<Gist>> {
     const { lat, lon, radiusMeters = 500, limit = 20, cursor, authorAddress } = query;
 
-    const params: unknown[] = [lon, lat, radiusMeters, limit];
+    const params: unknown[] = [lon, lat, radiusMeters, limit + 1];
     const clauses: string[] = [];
 
     clauses.push(`g.expires_at > NOW()`);
@@ -93,9 +94,19 @@ export class GistRepository {
     clauses.push(`g.is_active = true`);
 
     if (cursor) {
-      const decoded = PaginationHelper.decodeCursor(cursor) ?? cursor;
-      params.push(decoded);
-      clauses.push(`g.created_at < $${params.length}`);
+      const decoded = PaginationHelper.decodeCursor(cursor);
+      if (!decoded) throw new BadRequestException('Invalid cursor');
+      const [createdAtPart, idPart] = decoded.split('|');
+      const createdAtDate = new Date(createdAtPart);
+      if (Number.isNaN(createdAtDate.getTime())) throw new BadRequestException('Invalid cursor');
+      const cursorCreatedAt = createdAtDate.toISOString();
+      if (idPart) {
+        params.push(cursorCreatedAt, idPart);
+        clauses.push(`(g.created_at, g.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
+      } else {
+        params.push(cursorCreatedAt);
+        clauses.push(`g.created_at < $${params.length}`);
+      }
     }
 
     if (authorAddress) {
@@ -118,6 +129,8 @@ export class GistRepository {
         g.created_at,
         g.expires_at,
         g.hidden,
+        g.report_count,
+        g.is_active,
         ST_X(g.location::geometry)                              AS lon,
         ST_Y(g.location::geometry)                              AS lat,
         ST_Distance(
@@ -131,7 +144,7 @@ export class GistRepository {
         $3
       )
       ${extraWhere}
-      ORDER BY distance_meters ASC, g.created_at DESC
+      ORDER BY ${cursor ? 'g.created_at DESC, g.id DESC' : 'distance_meters ASC, g.created_at DESC, g.id DESC'}
       LIMIT $4
       `,
       params,
@@ -142,7 +155,14 @@ export class GistRepository {
       distanceMeters: parseFloat(r.distance_meters),
     }));
 
-    return PaginationHelper.buildResponse(items, limit);
+    const hasMore = items.length > limit;
+    const data = hasMore ? items.slice(0, limit) : items;
+    const lastItem = data[data.length - 1] as any;
+    const nextCursor =
+      hasMore && lastItem?.created_at
+        ? Buffer.from(`${new Date(lastItem.created_at).toISOString()}|${lastItem.id}`).toString('base64')
+        : null;
+    return { data, pagination: { count: data.length, cursor: nextCursor, hasMore } };
   }
 
   async findByGistId(id: string): Promise<Gist | null> {
@@ -151,6 +171,7 @@ export class GistRepository {
       SELECT
         id, content, location_cell, content_hash,
         stellar_gist_id, tx_hash, author_address, created_at, expires_at, hidden,
+        report_count, is_active,
         ST_X(location::geometry) AS lon,
         ST_Y(location::geometry) AS lat
       FROM gists
@@ -171,6 +192,7 @@ export class GistRepository {
       SELECT
         id, content, location_cell, content_hash,
         stellar_gist_id, tx_hash, author_address, created_at, expires_at, hidden,
+        report_count, is_active,
         ST_X(location::geometry) AS lon,
         ST_Y(location::geometry) AS lat
       FROM gists
