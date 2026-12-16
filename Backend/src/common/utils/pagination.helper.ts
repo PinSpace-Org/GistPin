@@ -39,14 +39,15 @@ export class PaginationHelper {
     items: T[],
     limit: number,
   ): PaginatedResponse<T> {
-    const hasMore = items.length === limit;
-    const lastItem = items[items.length - 1];
+    const hasMore = items.length > limit;
+    const pageItems = hasMore ? items.slice(0, limit) : items;
+    const lastItem = pageItems[pageItems.length - 1];
     const cursor = hasMore && lastItem ? PaginationHelper.encodeCursor(lastItem.created_at) : null;
 
     return {
-      data: items,
+      data: pageItems,
       pagination: {
-        count: items.length,
+        count: pageItems.length,
         cursor,
         hasMore,
       },
