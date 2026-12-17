@@ -117,7 +117,7 @@ Use this template when creating the `README.md` for a newly deprecated module:
 
 **Sunset date:** YYYY-MM-DD
 **Replacement:** `path/to/replacement-module`
-**Migration guide:** [Module Deprecation Guide](../../docs/module-deprecation.md)
+**Migration guide:** [Module Deprecation Guide](./module-deprecation.md)
 
 This module is deprecated. No new features will be added. Bug fixes will only be
 applied for critical security issues until the sunset date.

@@ -6,7 +6,7 @@ each one is checked before a deploy, and what happens when a check fails.
 The checks below are implemented in
 [`infrastructure/scripts/check-dependencies.sh`](../scripts/check-dependencies.sh)
 and run as a gate in
-[`infrastructure/ci/pre-deploy-checks.yml`](./pre-deploy-checks.yml) before
+[`infrastructure/ci/pre-deploy-checks.yml`](../ci/pre-deploy-checks.yml) before
 `deploy-dev.yml`, `deploy-staging.yml`, and `deploy-production.yml`.
 
 ## Dependencies
