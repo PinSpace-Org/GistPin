@@ -63,7 +63,6 @@ export class HealthController {
       timestamp: new Date().toISOString(),
       services: { database, postgis },
     };
-    // Note: /v1/health returns 503 on degraded so probes remove the instance.
     if (!allOk) throw new ServiceUnavailableException(body);
     return body;
   }
