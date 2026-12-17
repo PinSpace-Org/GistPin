@@ -14,9 +14,9 @@ async function bootstrap() {
   app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));
   app.enableVersioning({ type: VersioningType.URI });
 
-  // Issue 78 — CORS
+  // CORS
   const allowedOrigins = process.env.CORS_ORIGINS
-    ? process.env.CORS_ORIGINS.split(',')
+    ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
     : ['http://localhost:3001', 'http://localhost:8081'];
 
   app.enableCors({
