@@ -8,6 +8,7 @@ import 'dotenv/config';
 import { DataSource } from 'typeorm';
 import { Gist } from '../gists/entities/gist.entity';
 import { IndexerState } from '../indexer/indexer-state.entity';
+import { IndexedEvent } from '../indexer/indexed-event.entity';
 
 const AppDataSource = new DataSource({
   type: 'postgres',
@@ -16,7 +17,7 @@ const AppDataSource = new DataSource({
   username: process.env.DATABASE_USER ?? 'gist',
   password: process.env.DATABASE_PASSWORD ?? 'gist',
   database: process.env.DATABASE_NAME ?? 'gist',
-  entities: [Gist, IndexerState],
+  entities: [Gist, IndexerState, IndexedEvent],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
   synchronize: false,
 });

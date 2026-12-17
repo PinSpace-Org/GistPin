@@ -3,14 +3,16 @@
  * Preserves plain text, unicode, and emojis.
  */
 export function stripHtml(input: string): string {
-  return input
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '') // strip script blocks
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '') // strip style blocks
-    .replace(/<[^>]*>/g, '') // strip remaining HTML tags
+  const decoded = input
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
-    .replace(/&#x27;/g, "'")
+    .replace(/&#x27;/g, "'");
+
+  return decoded
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '') // strip script blocks
+    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '') // strip style blocks
+    .replace(/<\/?[a-zA-Z][^>]*>/g, '') // strip real HTML tags only
     .trim();
 }
