@@ -20,7 +20,7 @@ output "db_connection_string" {
 # ─── API Keys ────────────────────────────────────────────────────────────────
 
 output "api_key" {
-  description = "GasGuard API key for service-to-service authentication."
+  description = "GistPin API key for service-to-service authentication."
   value       = var.api_key
   sensitive   = true
 }
@@ -100,7 +100,7 @@ variable "db_password" {
 variable "db_username" {
   description = "Database master username"
   type        = string
-  default     = "gasguard"
+  default     = "gistpin"
 }
 
 variable "db_host" {
@@ -117,11 +117,11 @@ variable "db_port" {
 variable "db_name" {
   description = "Database name"
   type        = string
-  default     = "gasguard"
+  default     = "gistpin"
 }
 
 variable "api_key" {
-  description = "GasGuard API key"
+  description = "GistPin API key"
   type        = string
   sensitive   = true
 }
@@ -165,5 +165,5 @@ variable "aws_secret_access_key" {
 variable "api_endpoint" {
   description = "Public API endpoint URL"
   type        = string
-  default     = "https://api.gasguard.io"
+  default     = "https://api.gistpin.io"
 }

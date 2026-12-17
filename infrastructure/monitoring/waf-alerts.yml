@@ -3,7 +3,7 @@
 # Deploy via: aws cloudformation deploy --template-file waf-alerts.yml ...
 
 AWSTemplateFormatVersion: "2010-09-09"
-Description: "CloudWatch alarms for GasGuard WAF monitoring — issue #1131"
+Description: "CloudWatch alarms for GistPin WAF monitoring — issue #1131"
 
 Parameters:
   Environment:
@@ -13,7 +13,7 @@ Parameters:
 
   WafAclName:
     Type: String
-    Default: gasguard-rate-rules-production
+    Default: gistpin-rate-rules-production
     Description: Name of the WAF ACL to monitor
 
   BlockedRequestThreshold:
@@ -23,7 +23,7 @@ Parameters:
 
   AlarmEmail:
     Type: String
-    Default: ops@gasguard.io
+    Default: ops@gistpin.io
     Description: Email address for alarm notifications
 
   WafRegion:
@@ -36,7 +36,7 @@ Resources:
   WafAlertsTopic:
     Type: AWS::SNS::Topic
     Properties:
-      TopicName: !Sub "gasguard-waf-alerts-${Environment}"
+      TopicName: !Sub "gistpin-waf-alerts-${Environment}"
       Subscription:
         - Protocol: email
           Endpoint: !Ref AlarmEmail
@@ -50,7 +50,7 @@ Resources:
   WafBlockedRequestsAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: !Sub "gasguard-waf-blocked-requests-${Environment}"
+      AlarmName: !Sub "gistpin-waf-blocked-requests-${Environment}"
       AlarmDescription: >
         Fires when WAF blocks more than 100 requests within a 5-minute window.
         Investigate for DDoS, brute-force attempts, or misconfigured rules.
@@ -78,7 +78,7 @@ Resources:
   WafBotControlAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: !Sub "gasguard-waf-bot-control-${Environment}"
+      AlarmName: !Sub "gistpin-waf-bot-control-${Environment}"
       AlarmDescription: >
         Fires when AWS Bot Control detects more than 50 bot requests in 5 minutes.
         Review bot traffic patterns and consider switching Bot Control to blocking mode.
@@ -104,7 +104,7 @@ Resources:
   WafGeoBlockAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: !Sub "gasguard-waf-geo-block-${Environment}"
+      AlarmName: !Sub "gistpin-waf-geo-block-${Environment}"
       AlarmDescription: >
         Fires when requests are blocked by geo-restriction rules.
         Indicates traffic from sanctioned/restricted regions.
@@ -131,4 +131,4 @@ Outputs:
     Description: ARN of the SNS topic for WAF alerts
     Value: !Ref WafAlertsTopic
     Export:
-      Name: !Sub "gasguard-waf-alerts-topic-${Environment}"
+      Name: !Sub "gistpin-waf-alerts-topic-${Environment}"
