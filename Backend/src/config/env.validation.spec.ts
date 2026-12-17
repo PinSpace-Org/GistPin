@@ -139,6 +139,26 @@ describe('envValidationSchema', () => {
     });
   });
 
+  describe('PINATA_API_URL validation', () => {
+    it('accepts a valid Pinata API URL', () => {
+      const { error, value } = envValidationSchema.validate({
+        ...minimalValidEnv,
+        PINATA_API_URL: 'https://api.pinata.cloud',
+      });
+      expect(error).toBeUndefined();
+      expect(value.PINATA_API_URL).toBe('https://api.pinata.cloud');
+    });
+
+    it('rejects an invalid Pinata API URL', () => {
+      const { error } = envValidationSchema.validate({
+        ...minimalValidEnv,
+        PINATA_API_URL: 'not-a-url',
+      });
+      expect(error).toBeDefined();
+      expect(error?.details[0].path).toContain('PINATA_API_URL');
+    });
+  });
+
   describe('CORS_ORIGINS validation', () => {
     it('accepts an empty string', () => {
       const { error, value } = envValidationSchema.validate({

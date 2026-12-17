@@ -22,8 +22,9 @@ export class PaginationHelper {
   static decodeCursor(cursor: string): string | null {
     try {
       const decoded = Buffer.from(cursor, 'base64').toString('utf8');
-      // Validate it parses as a date
-      const date = new Date(decoded);
+      // Supports legacy ISO cursor and composite "iso|id" cursor.
+      const [datePart] = decoded.split('|');
+      const date = new Date(datePart);
       if (isNaN(date.getTime())) return null;
       return decoded;
     } catch {
