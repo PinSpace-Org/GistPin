@@ -30,9 +30,9 @@ variable "environment" {
   default     = "production"
 }
 
-resource "aws_wafv2_web_acl" "gasguard_rate_acl" {
-  name        = "gasguard-rate-rules-${var.environment}"
-  description = "WAF ACL with rate-based rules for GasGuard API protection"
+resource "aws_wafv2_web_acl" "gistpin_rate_acl" {
+  name        = "gistpin-rate-rules-${var.environment}"
+  description = "WAF ACL with rate-based rules for GistPin API protection"
   scope       = "REGIONAL"
 
   default_action {
@@ -99,12 +99,12 @@ resource "aws_wafv2_web_acl" "gasguard_rate_acl" {
 
   visibility_config {
     cloudwatch_metrics_enabled = true
-    metric_name                = "GasGuardRateACL"
+    metric_name                = "GistPinRateACL"
     sampled_requests_enabled   = true
   }
 
   tags = {
-    Name        = "gasguard-rate-rules"
+    Name        = "gistpin-rate-rules"
     Environment = var.environment
     ManagedBy   = "terraform"
     Issue       = "1131"
@@ -113,10 +113,10 @@ resource "aws_wafv2_web_acl" "gasguard_rate_acl" {
 
 output "waf_rate_acl_arn" {
   description = "ARN of the WAF rate-based ACL"
-  value       = aws_wafv2_web_acl.gasguard_rate_acl.arn
+  value       = aws_wafv2_web_acl.gistpin_rate_acl.arn
 }
 
 output "waf_rate_acl_id" {
   description = "ID of the WAF rate-based ACL"
-  value       = aws_wafv2_web_acl.gasguard_rate_acl.id
+  value       = aws_wafv2_web_acl.gistpin_rate_acl.id
 }
