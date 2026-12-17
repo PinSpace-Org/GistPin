@@ -22,8 +22,9 @@ export class PaginationHelper {
   static decodeCursor(cursor: string): string | null {
     try {
       const decoded = Buffer.from(cursor, 'base64').toString('utf8');
-      // Validate it parses as a date
-      const date = new Date(decoded);
+      // Supports legacy ISO cursor and composite "iso|id" cursor.
+      const [datePart] = decoded.split('|');
+      const date = new Date(datePart);
       if (isNaN(date.getTime())) return null;
       return decoded;
     } catch {
@@ -33,20 +34,22 @@ export class PaginationHelper {
 
   /**
    * Build a paginated response from a list of items.
-   * The last item's created_at is used as the next cursor.
+   * Pass limit+1 rows to detect hasMore without an off-by-one on exact pages.
+   * The last returned item's created_at is used as the next cursor.
    */
   static buildResponse<T extends { created_at: Date }>(
     items: T[],
     limit: number,
   ): PaginatedResponse<T> {
-    const hasMore = items.length === limit;
-    const lastItem = items[items.length - 1];
+    const hasMore = items.length > limit;
+    const data = hasMore ? items.slice(0, limit) : items;
+    const lastItem = data[data.length - 1];
     const cursor = hasMore && lastItem ? PaginationHelper.encodeCursor(lastItem.created_at) : null;
 
     return {
-      data: items,
+      data,
       pagination: {
-        count: items.length,
+        count: data.length,
         cursor,
         hasMore,
       },

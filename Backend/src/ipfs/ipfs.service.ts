@@ -9,6 +9,19 @@ export interface PinResult {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function isRetryableIpfsError(err: unknown): boolean {
+  const msg = String((err as any)?.message ?? err ?? '');
+  const statusMatch = msg.match(/\b(\d{3})\b/);
+  const status = statusMatch ? Number(statusMatch[1]) : undefined;
+  if (status) {
+    if (status === 429) return true;
+    if (status >= 500) return true;
+    return false; // 4xx (except 429) are not retryable
+  }
+  // network/timeout/abort errors are retryable
+  return true;
+}
+
 async function withRetry<T>(
   fn: () => Promise<T>,
   label: string,
@@ -22,7 +35,10 @@ async function withRetry<T>(
     } catch (err) {
       lastError = err as Error;
       logger?.warn(`${label} attempt ${attempt}/${maxAttempts} failed: ${lastError.message}`);
-      if (attempt < maxAttempts) await sleep(500);
+      const retryable = isRetryableIpfsError(err);
+      if (!retryable || attempt >= maxAttempts) break;
+      const backoffMs = Math.min(4000, 250 * 2 ** (attempt - 1));
+      await sleep(backoffMs);
     }
   }
   throw lastError;
@@ -34,6 +50,7 @@ export class IpfsService {
   private readonly devMode: boolean;
   private readonly maxRetries: number;
   private readonly gateway: string;
+  private readonly timeoutMs: number;
 
   private readonly apiKey?: string;
   private readonly secretKey?: string;
@@ -46,6 +63,7 @@ export class IpfsService {
     this.secretKey = secretKey;
     this.apiUrl = this.config.get<string>('PINATA_API_URL', 'https://api.pinata.cloud');
     this.maxRetries = this.config.get<number>('IPFS_RETRY_ATTEMPTS', 3);
+    this.timeoutMs = this.config.get<number>('IPFS_TIMEOUT_MS', 10000);
     this.gateway = this.config.get<string>('ipfs.gateway', 'https://gateway.pinata.cloud/ipfs');
     this.devMode = !apiKey || !secretKey;
 
@@ -71,6 +89,7 @@ export class IpfsService {
             pinataContent: content,
             pinataMetadata: { name: `gist-${Date.now()}` },
           }),
+          signal: AbortSignal.timeout(this.timeoutMs),
         });
         if (!res.ok) throw new Error(`IPFS pin failed: ${res.status}`);
         const result = (await res.json()) as { IpfsHash?: string };
@@ -91,7 +110,7 @@ export class IpfsService {
     return withRetry(
       async () => {
         const url = `${this.gateway}/${cid}`;
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: AbortSignal.timeout(this.timeoutMs) });
         if (!res.ok) throw new Error(`IPFS fetch failed: ${res.status}`);
         return res.json() as Promise<Record<string, unknown>>;
       },

@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -49,6 +50,15 @@ export class QueryGistsDto {
   })
   @IsOptional()
   @IsString()
+  @Transform(({ value }) => {
+    if (value === undefined || value === null || value === '') return value;
+    const decoded = Buffer.from(String(value), 'base64').toString('utf8');
+    const date = new Date(decoded);
+    if (isNaN(date.getTime())) {
+      throw new BadRequestException('Invalid cursor');
+    }
+    return String(value);
+  })
   cursor?: string;
 
   @ApiPropertyOptional({
