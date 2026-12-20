@@ -12,7 +12,13 @@ BACKUP_FILE="$BACKUP_DIR/${BACKUP_ID}.dump"
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 
 if [[ "$BACKUP_ID" == "latest" ]]; then
-  BACKUP_FILE=$(ls -t "$BACKUP_DIR"/*.dump 2>/dev/null | head -1)
+  BACKUP_FILE=""
+  for candidate in "$BACKUP_DIR"/*.dump; do
+    [[ -e "$candidate" ]] || continue
+    if [[ -z "$BACKUP_FILE" || "$candidate" -nt "$BACKUP_FILE" ]]; then
+      BACKUP_FILE="$candidate"
+    fi
+  done
   [[ -z "$BACKUP_FILE" ]] && { log "ERROR: No backups found in $BACKUP_DIR"; exit 1; }
 fi
 
