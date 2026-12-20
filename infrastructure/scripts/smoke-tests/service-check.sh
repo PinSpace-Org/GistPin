@@ -66,8 +66,7 @@ check_dns_resolution() {
 main() {
   log "Starting service smoke tests in namespace: ${NAMESPACE}..."
 
-  local services
-  services="$(get_service_endpoints)"
+  get_service_endpoints >/dev/null
 
   log "Checking critical services: backend, frontend, postgres"
 
