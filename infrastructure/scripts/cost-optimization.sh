@@ -13,6 +13,8 @@ echo "" > "${REPORT_FILE}"
 
 # Detect stopped EC2 instances older than 7 days
 log "Checking for stopped EC2 instances..."
+# Backticks are JMESPath literals, not shell substitution.
+# shellcheck disable=SC2016
 aws ec2 describe-instances \
   --region "${AWS_REGION}" \
   --filters "Name=instance-state-name,Values=stopped" \
@@ -36,6 +38,8 @@ aws ec2 describe-addresses \
 
 # Detect idle RDS instances (< 5% CPU over 7 days)
 log "Checking for idle RDS instances..."
+# Backticks are JMESPath literals, not shell substitution.
+# shellcheck disable=SC2016
 aws cloudwatch get-metric-statistics \
   --region "${AWS_REGION}" \
   --namespace AWS/RDS \
