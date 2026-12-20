@@ -26,7 +26,7 @@ data:
   backend.startup-probe.yaml: |-
     startupProbe:
       httpGet:
-        path: /health
+        path: /v1/health
         port: 3000
       periodSeconds: 10          # check every 10s during startup
       timeoutSeconds: 3
@@ -47,7 +47,7 @@ data:
   analytics.startup-probe.yaml: |-
     startupProbe:
       httpGet:
-        path: /health
+        path: /v1/health
         port: 4000
       periodSeconds: 10
       timeoutSeconds: 3
