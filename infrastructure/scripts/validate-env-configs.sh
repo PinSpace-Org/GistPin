@@ -4,7 +4,6 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${REPO_ROOT}"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPORT_DIR="${REPORT_DIR:-infrastructure/ci/reports}"
 BLOCK_DEPLOY="${BLOCK_DEPLOY:-false}"
 EXIT_CODE=0

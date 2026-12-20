@@ -23,7 +23,7 @@ RUN() {
     echo "[DRY-RUN] $*"
   else
     echo "[RUN] $*"
-    eval "$@"
+    "$@"
   fi
 }
 

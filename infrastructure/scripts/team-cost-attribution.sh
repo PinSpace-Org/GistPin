@@ -193,7 +193,8 @@ generate_showback() {
   info "Total attributed compute cost: \$${grand_total}/hour"
 
   if [[ "${WRITE_REPORT}" == "true" ]]; then
-    local report_file="${REPORT_DIR}/team-cost-attribution-$(date -u +%Y%m%d-%H%M%S).json"
+    local report_file
+    report_file="${REPORT_DIR}/team-cost-attribution-$(date -u +%Y%m%d-%H%M%S).json"
     jq -n \
       --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       --arg team_label "${TEAM_LABEL}" \
