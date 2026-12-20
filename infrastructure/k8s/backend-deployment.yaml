@@ -42,7 +42,7 @@ spec:
           # warmup) of up to 300s without triggering restart loops.
           startupProbe:
             httpGet:
-              path: /health
+              path: /v1/health
               port: 3000
             periodSeconds: 10
             timeoutSeconds: 3
@@ -50,7 +50,7 @@ spec:
             successThreshold: 1
           livenessProbe:
             httpGet:
-              path: /health
+              path: /v1/health
               port: 3000
             initialDelaySeconds: 5
             periodSeconds: 10
@@ -58,7 +58,7 @@ spec:
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /health
+              path: /v1/health
               port: 3000
             initialDelaySeconds: 1
             periodSeconds: 5

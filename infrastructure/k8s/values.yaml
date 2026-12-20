@@ -53,7 +53,7 @@ backend:
   # Liveness / readiness probes (NestJS health endpoint from HealthModule)
   livenessProbe:
     httpGet:
-      path: /health
+      path: /v1/health
       port: 3000
     initialDelaySeconds: 15
     periodSeconds: 20
@@ -61,7 +61,7 @@ backend:
 
   readinessProbe:
     httpGet:
-      path: /health
+      path: /v1/health
       port: 3000
     initialDelaySeconds: 5
     periodSeconds: 10
