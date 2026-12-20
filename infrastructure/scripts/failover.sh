@@ -52,7 +52,7 @@ if [[ "${DRY_RUN}" == "false" ]]; then
           "SetIdentifier": "dr-failover",
           "Failover": "PRIMARY",
           "TTL": 60,
-          "ResourceRecords": [{"Value": "'"$(aws elbv2 describe-load-balancers --region ${DR_REGION} --names gistpin-alb-dr --query 'LoadBalancers[0].DNSName' --output text)"'"}]
+          "ResourceRecords": [{"Value": "'"$(aws elbv2 describe-load-balancers --region "${DR_REGION}" --names gistpin-alb-dr --query 'LoadBalancers[0].DNSName' --output text)"'"}]
         }
       }]
     }'

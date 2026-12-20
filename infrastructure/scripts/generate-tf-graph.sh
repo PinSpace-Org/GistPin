@@ -7,7 +7,6 @@ cd "${REPO_ROOT}"
 TERRAFORM_DIR="${TERRAFORM_DIR:-infrastructure/terraform}"
 OUTPUT_DIR="${OUTPUT_DIR:-infrastructure/docs}"
 PR_COMMENT="${PR_COMMENT:-false}"
-EXIT_CODE=0
 
 log()  { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
 
