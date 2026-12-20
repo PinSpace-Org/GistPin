@@ -94,7 +94,6 @@ print_finding() {
 print_header
 
 found_count=0
-file_count=0
 
 echo "Scanning for deprecated module references..."
 echo ""
