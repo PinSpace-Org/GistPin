@@ -10,7 +10,7 @@ OUTPUT_FORMAT="${OUTPUT_FORMAT:-text}"  # text | json | markdown
 log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
 
 latest_report() {
-  local newest= f
+  local newest='' f
   for f in "${REPORT_DIR}"/drift-*.json; do
     [[ -e "$f" ]] || continue
     if [[ -z "${newest}" || "$f" -nt "${newest}" ]]; then
