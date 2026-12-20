@@ -69,8 +69,6 @@ calculate_min_available() {
 discover_deployments() {
   log "Discovering deployments in ${K8S_DIR}..."
 
-  local deployments=()
-
   while IFS= read -r manifest; do
     local kind
     kind=$(grep -m1 '^kind:' "$manifest" | awk '{print $2}' 2>/dev/null || echo "")
