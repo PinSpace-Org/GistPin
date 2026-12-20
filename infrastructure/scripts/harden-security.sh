@@ -74,7 +74,7 @@ log "==> Security baseline..."
 PASS=0; FAIL=0
 check() {
   local desc="$1"; shift
-  if eval "$@" &>/dev/null; then
+  if bash -o pipefail -c "$*" &>/dev/null; then
     log "    PASS: $desc"; ((PASS++))
   else
     log "    FAIL: $desc"; ((FAIL++))
