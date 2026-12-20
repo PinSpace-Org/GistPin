@@ -95,7 +95,7 @@ spec:
         metadata:
           type: bash
           cmd: |
-            curl -sf http://backend-canary.gistpin/health | grep '"status":"ok"'
+            curl -sf http://backend-canary.gistpin/v1/health | grep '"status":"ok"'
 
       # Load test during canary analysis
       - name: load-test
