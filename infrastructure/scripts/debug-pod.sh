@@ -3,7 +3,6 @@
 # Manages ephemeral debug containers for live pod debugging
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 NAMESPACE="${NAMESPACE:-gistpin}"
 POD_NAME="${POD_NAME:-}"

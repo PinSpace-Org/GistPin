@@ -195,7 +195,7 @@ cleanup_old_backups() {
   if [[ "$SKIP_UPLOAD" == "false" ]] && command -v aws >/dev/null 2>&1; then
     log "Cleaning up S3 backups older than ${RETENTION_DAYS} days..."
     local cutoff_date
-    cutoff_date=$(date -u -d "${RETENTION_DAYS} days ago" +%Y-%m-%d 2>/dev/null || date -u -v-${RETENTION_DAYS}d +%Y-%m-%d)
+    cutoff_date=$(date -u -d "${RETENTION_DAYS} days ago" +%Y-%m-%d 2>/dev/null || date -u -v-"${RETENTION_DAYS}"d +%Y-%m-%d)
 
     aws s3 ls "s3://${BACKUP_BUCKET}/etcd/" 2>/dev/null | \
       awk -v cutoff="$cutoff_date" '$1 < cutoff {print $4}' | \
