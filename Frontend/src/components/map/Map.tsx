@@ -1023,7 +1023,7 @@ export default function Map() {
                     className="primary full"
                     onClick={() =>
                       navigator.clipboard
-                        .writeText(location.origin + '/?pin=' + live.id)
+                        .writeText(location.origin + '/map?pin=' + live.id)
                         .then(() => setNotice('Copied. The recipient needs access to this index.'))
                         .catch(() => setNotice('Clipboard unavailable.'))
                     }
@@ -1107,7 +1107,7 @@ export default function Map() {
                   ))}
                 </div>
                 {examples && (
-                  <button className="proof" onClick={() => location.assign('/?pin=7')}>
+                  <button className="proof" onClick={() => location.assign('/map?pin=7')}>
                     <ShieldCheck size={18} />
                     Check a real Testnet receipt <ArrowUpRight size={16} />
                   </button>
@@ -1425,7 +1425,7 @@ export default function Map() {
         <a
           className="toast"
           style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-          href={'/?pin=' + confirmedId}
+          href={'/map?pin=' + confirmedId}
         >
           <Check size={16} /> Testnet confirmed · View pin #{confirmedId} <ArrowUpRight size={16} />
         </a>
