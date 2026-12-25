@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Badge } from '../ui/badge';
 import { AnimatedBeam } from "../magicui/animated-beam";
 import { Circle } from './Circle';
 import gsap from 'gsap';
@@ -62,8 +61,8 @@ export const Features: React.FC = () => {
     {
       Icon: ShieldCheck,
       color: 'text-blue-400',
-      title: 'Truly Anonymous',
-      description: 'No accounts, no tracking. Secured by the blockchain.',
+      title: 'No sign-in',
+      description: 'Try the map without an account or wallet.',
     },
     {
       Icon: MapPinIcon,
@@ -74,8 +73,8 @@ export const Features: React.FC = () => {
     {
       Icon: Zap,
       color: 'text-green-400',
-      title: 'Real-Time & Unfiltered',
-      description: 'Get live updates as they happen from your community.',
+      title: 'Local preview',
+      description: 'Your pins disappear on refresh. The preview does not publish to Stellar.',
     },
   ];
 
@@ -91,12 +90,12 @@ export const Features: React.FC = () => {
       <div className="container mx-auto px-4 sm:px-6 pb-16 pt-20 sm:pt-28">
         {/* Heading */}
         <div className="text-center mb-10">
-          <Badge variant="outline" className="mb-4 bg-white text-gray-900 rounded-full px-3 py-2 text-sm sm:text-md">
-            Core Features
-          </Badge>
-          <h2 className="text-2xl sm:text-3xl font-bold mb-2">The Hyperlocal Information Hub</h2>
+          <span className="inline-block mb-4 bg-white text-gray-900 rounded-full px-3 py-2 text-sm sm:text-md">
+            Lagos map preview
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-bold mb-2">What’s happening around the corner?</h2>
           <p className="text-gray-400 text-sm sm:text-base">
-            GistPin brings together anonymous, real-world events and conversations into a single, interactive map.
+            Explore two sample reports in Lagos or add a temporary pin of your own.
           </p>
         </div>
 
@@ -110,7 +109,7 @@ export const Features: React.FC = () => {
                 y={centerY}
                 className="text-white w-16 h-16 sm:w-20 sm:h-20 text-sm font-bold"
               >
-                <Image src="/gistPin-header-logo.png" alt="Gistpin Icon" width={80} height={80} className="object-contain" priority />
+                <Image src="/pin.svg" alt="Gistpin Icon" width={80} height={80} className="object-contain" priority />
               </Circle>
 
               {icons.map(({ Icon, color, x, y, px, py }, index) => (

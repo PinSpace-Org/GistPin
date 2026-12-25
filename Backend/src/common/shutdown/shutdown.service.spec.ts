@@ -33,6 +33,7 @@ function makeHttpServer(tracker: FakeTracker): Server {
         cb?.();
       }
     }, 5);
+    ee.once('dispose', () => clearInterval(interval));
     return server;
   };
   return server;
@@ -70,6 +71,7 @@ describe('ShutdownService', () => {
   });
 
   afterEach(() => {
+    httpServer.emit('dispose');
     process.exit = originalExit;
   });
 
@@ -102,7 +104,7 @@ describe('ShutdownService', () => {
 
     // A drain timeout is a bounded, expected outcome (not an error): the app
     // still closes cleanly and the service force-exits 0. Only a *thrown*
-    // error during shutdown suppresses the exit (see the app.close-throws test).
+    // error during shutdown changes the exit code (see the app.close-throws test).
     expect(app.close).toHaveBeenCalledTimes(1);
     expect(process.exit).toHaveBeenCalledWith(0);
   });
@@ -128,11 +130,11 @@ describe('ShutdownService', () => {
     expect(process.exit).toHaveBeenCalledWith(0);
   });
 
-  it('does not call process.exit when app.close throws', async () => {
+  it('exits with a failure code when app.close throws', async () => {
     tracker.setActive(0);
     (app.close as jest.Mock).mockRejectedValueOnce(new Error('boom'));
 
     await expect(service.handleSignal('SIGTERM')).resolves.toBeUndefined();
-    expect(process.exit).not.toHaveBeenCalled();
+    expect(process.exit).toHaveBeenCalledWith(1);
   });
 });

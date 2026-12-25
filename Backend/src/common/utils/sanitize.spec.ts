@@ -9,8 +9,9 @@ describe('stripHtml', () => {
     expect(stripHtml('<b>bold</b> text')).toBe('bold text');
   });
 
-  it('should decode HTML entities', () => {
-    expect(stripHtml('&lt;div&gt;test&lt;/div&gt;')).toBe('<div>test</div>');
+  it('decodes entities before stripping tags', () => {
+    expect(stripHtml('&lt;div&gt;test&lt;/div&gt;')).toBe('test');
+    expect(stripHtml('tea &amp; coffee')).toBe('tea & coffee');
   });
 
   it('should preserve plain text', () => {

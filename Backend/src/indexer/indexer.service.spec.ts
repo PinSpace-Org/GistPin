@@ -368,7 +368,7 @@ describe('IndexerService', () => {
       expect(savedState.lastProcessedLedger).toBe(102);
     });
 
-    it('continues processing when one event handler fails', async () => {
+    it('retries a failed lookup before processing later events', async () => {
       indexerStateRepo.findOne.mockResolvedValue(existingState(0) as never);
 
       const firstEvent = {
@@ -396,17 +396,16 @@ describe('IndexerService', () => {
 
       expect(warnSpy).toHaveBeenCalled();
 
-      expect(gistRepo.create).toHaveBeenCalledTimes(1);
-
-      expect(gistRepo.create).toHaveBeenCalledWith({
-        content: '',
-        lat: 48.85,
-        lon: 2.35,
-        location_cell: 'u4pruyd',
-        content_hash: 'QmAbc123',
-        stellar_gist_id: 'good-event',
-        tx_hash: null,
-      });
+      expect(gistRepo.create).not.toHaveBeenCalled();
+      expect(indexerStateRepo.save).not.toHaveBeenCalled();
+      await service.poll();
+      expect(gistRepo.create.mock.calls.map(([row]) => row.stellar_gist_id)).toEqual([
+        'bad-event',
+        'good-event',
+      ]);
+      expect(indexerStateRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ lastProcessedLedger: 101 }),
+      );
     });
 
     it('logs an error and does not throw when Soroban fails', async () => {
@@ -423,26 +422,19 @@ describe('IndexerService', () => {
       );
     });
 
-    it('skips a DB write failure and advances the cursor', async () => {
+    it('preserves the cursor until a failed write succeeds', async () => {
       indexerStateRepo.findOne.mockResolvedValue(existingState(0) as never);
-
       soroban.getEventsSince.mockResolvedValue([makeEvent()]);
-
-      gistRepo.findByStellarGistId.mockResolvedValue(null);
       gistRepo.existsByStellarGistId.mockResolvedValue(false);
-      gistRepo.create.mockRejectedValue(new Error('DB down'));
-
-      await expect(service.poll()).resolves.toBeUndefined();
-
+      gistRepo.create.mockRejectedValueOnce(new Error('DB down')).mockResolvedValue({} as never);
+      await service.poll();
       expect(warnSpy).toHaveBeenCalled();
-
-      expect(indexerStateRepo.save).toHaveBeenCalled();
-
-      const savedState = indexerStateRepo.save.mock.calls[0][0] as {
-        lastProcessedLedger: number;
-      };
-
-      expect(savedState.lastProcessedLedger).toBe(100);
+      expect(indexerStateRepo.save).not.toHaveBeenCalled();
+      await service.poll();
+      expect(gistRepo.create).toHaveBeenCalledTimes(2);
+      expect(indexerStateRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ lastProcessedLedger: 100 }),
+      );
     });
 
     it('does not start another poll while one is already running', async () => {

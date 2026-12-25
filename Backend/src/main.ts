@@ -17,7 +17,9 @@ async function bootstrap() {
 
   // CORS
   const allowedOrigins = process.env.CORS_ORIGINS
-    ? process.env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
+    ? process.env.CORS_ORIGINS.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
     : ['http://localhost:3001', 'http://localhost:8081'];
 
   app.enableCors({

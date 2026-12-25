@@ -6,22 +6,21 @@ import Image from "next/image";
 
 export default function Header() {
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-around  bg-[#111827]/80 backdrop-blur-sm">
+    <header className="fixed top-0 left-0 right-0 z-50 flex items-center h-16 justify-between px-5 bg-[#111827]/80 backdrop-blur-sm">
       <Link href="/" className="flex items-center ">
         <Image
-          src="/gistPin-header-logo.png"
+          src="/gistpin.svg"
           alt="GistPin Logo"
-          width={100}
-          height={100}
-        />{" "}
+          className="bg-white rounded-lg px-2 py-1" width={141}
+          height={38}
+        />
       </Link>
       <nav className="flex items-center space-x-4">
-        {/* You can update these links too, e.g., text-[--foreground-muted] */}
         <Link
           href="/map"
-          className="text-gray-600 transition-colors dark:text-gray-300 hover:text-blue-500 dark:hover:text-blue-400"
+          className="flex items-center gap-2 text-blue-300 hover:text-white"
         >
-          <MapPin className="w-10 h-12  text-blue-500" />
+          <MapPin aria-hidden size={18} /> Demo map · local only
         </Link>
       </nav>
     </header>

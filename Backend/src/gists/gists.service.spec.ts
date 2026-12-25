@@ -21,6 +21,7 @@ jest.mock('../soroban/soroban.service', () => ({
 describe('GistsService', () => {
   let service: GistsService;
   let gistRepository: jest.Mocked<GistRepository>;
+  let ipfs: jest.Mocked<IpfsService>;
   let transactionMock: jest.Mock;
 
   const buildGist = (overrides: Partial<Gist> = {}): Gist => ({
@@ -67,7 +68,13 @@ describe('GistsService', () => {
         GistsService,
         { provide: DataSource, useValue: { transaction: transactionMock } },
         { provide: GistRepository, useValue: gistRepo },
-        { provide: GeoService, useValue: { encode: jest.fn().mockReturnValue('s1t7d8c') } },
+        {
+          provide: GeoService,
+          useValue: {
+            encode: jest.fn().mockReturnValue('s1t7d8c'),
+            decode: jest.fn().mockReturnValue({ lat: 9.058, lon: 7.495 }),
+          },
+        },
         {
           provide: IpfsService,
           useValue: { pinJson: jest.fn().mockResolvedValue({ cid: 'Qmrealcid' }) },
@@ -83,6 +90,7 @@ describe('GistsService', () => {
       ],
     }).compile();
 
+    ipfs = module.get(IpfsService);
     service = module.get(GistsService);
     gistRepository = module.get(GistRepository) as jest.Mocked<GistRepository>;
 
@@ -104,13 +112,18 @@ describe('GistsService', () => {
 
       const result = await service.create(buildDto());
 
+      expect(ipfs.pinJson).toHaveBeenCalledWith({
+        content: 'hello',
+        location_cell: 's1t7d8c',
+        created_at: expect.any(String),
+      });
       expect(transactionMock).toHaveBeenCalledTimes(1);
       expect(gistRepository.create).toHaveBeenCalledTimes(1);
       const [writeArg, managerArg] = gistRepository.create.mock.calls[0];
       expect(writeArg).toMatchObject({
         content: 'hello',
-        lat: 9.0579,
-        lon: 7.4951,
+        lat: 9.058,
+        lon: 7.495,
         location_cell: 's1t7d8c',
         content_hash: 'Qmrealcid',
         stellar_gist_id: 'gist-1',

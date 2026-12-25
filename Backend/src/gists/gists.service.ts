@@ -40,10 +40,10 @@ export class GistsService {
     }
     const locationCell = this.geoService.encode(dto.lat, dto.lon);
 
+    // Use the same cell center as the chain indexer. Never pin raw GPS coordinates.
+    const { lat, lon } = this.geoService.decode(locationCell);
     const { cid } = await this.ipfsService.pinJson({
       content,
-      lat: dto.lat,
-      lon: dto.lon,
       location_cell: locationCell,
       created_at: new Date().toISOString(),
     });
@@ -69,8 +69,8 @@ export class GistsService {
         return this.gistRepository.create(
           {
             content,
-            lat: dto.lat,
-            lon: dto.lon,
+            lat,
+            lon,
             location_cell: locationCell,
             content_hash: cid,
             stellar_gist_id: gistId,

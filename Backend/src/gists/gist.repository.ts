@@ -102,7 +102,9 @@ export class GistRepository {
       const cursorCreatedAt = createdAtDate.toISOString();
       if (idPart) {
         params.push(cursorCreatedAt, idPart);
-        clauses.push(`(g.created_at, g.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
+        clauses.push(
+          `(g.created_at, g.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`,
+        );
       } else {
         params.push(cursorCreatedAt);
         clauses.push(`g.created_at < $${params.length}`);
@@ -160,7 +162,9 @@ export class GistRepository {
     const lastItem = data[data.length - 1] as any;
     const nextCursor =
       hasMore && lastItem?.created_at
-        ? Buffer.from(`${new Date(lastItem.created_at).toISOString()}|${lastItem.id}`).toString('base64')
+        ? Buffer.from(`${new Date(lastItem.created_at).toISOString()}|${lastItem.id}`).toString(
+            'base64',
+          )
         : null;
     return { data, pagination: { count: data.length, cursor: nextCursor, hasMore } };
   }

@@ -15,18 +15,9 @@ export default function AddGistModal({
   onAddGist,
 }: AddGistModalProps) {
   const [content, setContent] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
-  const submitTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Cancel any pending submit when the component unmounts.
-  useEffect(() => {
-    return () => {
-      if (submitTimeout.current) clearTimeout(submitTimeout.current);
-    };
-  }, []);
-
   // Move focus into the dialog when it opens and restore it on close.
   useEffect(() => {
     if (!isOpen) return;
@@ -44,7 +35,7 @@ export default function AddGistModal({
     if (!isOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isLoading) {
+      if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
         return;
@@ -74,19 +65,14 @@ export default function AddGistModal({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isLoading, onClose]);
+  }, [isOpen, onClose]);
 
   const handleSubmit = () => {
     if (!content.trim()) return;
 
-    setIsLoading(true);
-    submitTimeout.current = setTimeout(() => {
-      submitTimeout.current = null;
-      onAddGist(content);
-      setContent('');
-      setIsLoading(false);
-      onClose();
-    }, 2000);
+    onAddGist(content.trim());
+    setContent('');
+    onClose();
   };
 
   return (
@@ -97,7 +83,7 @@ export default function AddGistModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="absolute inset-0 z-[1000] flex items-end justify-center bg-black/60"
-          onClick={isLoading ? undefined : onClose}
+          onClick={onClose}
         >
           <motion.div
             ref={dialogRef}
@@ -115,8 +101,9 @@ export default function AddGistModal({
               id="add-gist-title"
               className="text-xl font-bold mb-4 text-gray-900 dark:text-white"
             >
-              Pin a New Gist
+              Preview a pin in Lagos
             </h2>
+            <p className="mb-3 text-gray-600 dark:text-gray-300">Only visible here until refresh. Nothing is published.</p>
             <label htmlFor="gist-content" className="sr-only">
               Gist content
             </label>
@@ -128,7 +115,7 @@ export default function AddGistModal({
               placeholder="What's the gist? (max 280 characters)"
               maxLength={280}
               aria-describedby="gist-content-count"
-              className="w-full p-3 border rounded-lg h-28 bg-gray-50 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full p-3 border rounded-lg h-28 bg-gray-50 text-gray-900 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <p
               id="gist-content-count"
@@ -138,13 +125,13 @@ export default function AddGistModal({
             </p>
             <button
               onClick={handleSubmit}
-              disabled={isLoading}
+              disabled={!content.trim()}
               className="w-full mt-4 px-6 py-3 text-lg font-semibold text-white  rounded-lg   bg-gradient-to-r from-purple-600 via-blue-600 to-pink-400 
                             bg-[size:200%_auto] 
                             hover:bg-[position:100%_center] 
                     transition-all duration-500 ease-in-out disabled:bg-blue-400 disabled:cursor-not-allowed"
             >
-              {isLoading ? 'Pinning...' : 'Pin Gist'}
+              Add preview pin
             </button>
           </motion.div>
         </motion.div>

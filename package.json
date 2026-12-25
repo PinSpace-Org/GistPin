@@ -1,7 +1,10 @@
 {
   "private": true,
   "scripts": {
-    "prepare": "husky"
+    "demo": "npm run build:demo && npm run serve:demo",
+    "prepare": "husky",
+    "build:demo": "npm --prefix Backend run build && npm --prefix Frontend run build",
+    "serve:demo": "node Backend/orbit/index.cjs"
   },
   "devDependencies": {
     "husky": "^9.0.0"

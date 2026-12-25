@@ -134,7 +134,9 @@ describe('IpfsService', () => {
 
       const doc = await service.getJson('QmReal');
 
-      expect(fetchMock).toHaveBeenCalledWith('https://gw.example/ipfs/QmReal');
+      expect(fetchMock).toHaveBeenCalledWith('https://gw.example/ipfs/QmReal', {
+        signal: expect.any(AbortSignal),
+      });
       expect(doc).toEqual({ hello: 'world' });
     });
 

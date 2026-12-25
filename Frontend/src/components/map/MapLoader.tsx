@@ -1,11 +1,9 @@
-'use client'; // This marks the component as a Client Component
-
+'use client';
 import dynamic from 'next/dynamic';
-const Map = dynamic(() => import('@/components/map/Map'), {
-  loading: () => <p>Map is loading...</p>,
+const Map = dynamic(() => import('./Map'), {
   ssr: false,
+  loading: () => <div className="splash">Opening GistPin…</div>,
 });
-
 export default function MapLoader() {
   return <Map />;
 }

@@ -1,55 +1,7 @@
-# GistPin Frontend
+# GistPin web client
 
-This is the **GistPin web frontend**, built with **Next.js**, responsible for:
+Follow the [root quick start](../README.md#how-to-run) to run the UI with its Testnet API. The standalone Next development server does not serve the /api routes. Use Node 22.19.0.
 
-- Displaying nearby gists on a map
-- Allowing users to drop anonymous gists
-- Talking to the GistPin backend API (and, eventually, the Stellar/Soroban contracts)
+Both / and /map use the Leaflet dashboard. The feed uses local API records or explicitly marked samples. The map requires network access for OpenStreetMap. Location access is optional.
 
-> **Status:** the map currently renders **mock data** (hard-coded gists) and is
-> not yet connected to the backend API or the Soroban contract.
-
-This app is for **end users** who want to explore and contribute hyperlocal content.
-
----
-
-## 🧰 Tech Stack
-
-- Next.js 15 (App Router, Turbopack)
-- React 19
-- TypeScript 5
-- Tailwind CSS 4
-- Leaflet + React Leaflet (OpenStreetMap tiles)
-- Framer Motion and GSAP for animation
-- lucide-react for icons
-
----
-
-## ⚙️ Setup Instructions
-
-### Requirements
-
-- Node.js ≥ 18
-- npm (the app is developed and locked with npm; `package-lock.json` is committed)
-
-### Install
-
-```bash
-npm install
-```
-
-### Run
-
-```bash
-npm run dev    # start the dev server on http://localhost:3000
-npm run build  # production build
-npm run start  # serve the production build
-npm run lint   # run ESLint
-```
-
----
-
-## 🗺️ Routes
-
-- `/` - landing page
-- `/map` - the interactive Leaflet map
+Run `npm run lint` and `npm run build` in this directory. The static export in out/ is served by the [demo server](../Backend/orbit/index.cjs). No client secrets are required.
