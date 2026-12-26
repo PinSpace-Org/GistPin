@@ -14,6 +14,10 @@ function store(file, connectionString) {
     CREATE TABLE IF NOT EXISTS replies (id ${hosted ? 'SERIAL' : 'INTEGER'} PRIMARY KEY, pin TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS replies_thread ON replies(pin,id);
     CREATE TABLE IF NOT EXISTS request_limits (bucket TEXT PRIMARY KEY, deadline BIGINT NOT NULL, hits INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS submissions (tx TEXT PRIMARY KEY, request_id TEXT UNIQUE, credential TEXT, predecessor TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS flags (pin TEXT PRIMARY KEY, reason TEXT NOT NULL, state TEXT NOT NULL, created BIGINT NOT NULL);
+    CREATE TABLE IF NOT EXISTS gratuities (tx TEXT PRIMARY KEY, pin TEXT NOT NULL, created BIGINT NOT NULL, confirmed INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS studies (id TEXT PRIMARY KEY, choice TEXT, elapsed INTEGER, confidence INTEGER, note TEXT);
     CREATE TABLE IF NOT EXISTS drafts (token TEXT PRIMARY KEY, body TEXT NOT NULL, expires BIGINT NOT NULL);
   `;
   if (!hosted) db.exec(schema);

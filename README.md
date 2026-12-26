@@ -114,3 +114,11 @@ Contributions are welcome. A good place to start is the [`good first issue`](htt
 ## License
 
 [MIT](LICENSE)
+
+## Current work in progress
+
+The next release adds linked Stellar Testnet receipts for edits, corrections and resolutions. Each revision keeps the original pin URL, prior wording and its own transaction reference. New guest pins use a private key stored in the publishing browser for author actions. Older guest pins cannot be edited. Wallet posts require the matching wallet signature.
+
+The activity inbox polls replies, confirmations, disputes and confirmed Testnet tips for pins saved in the browser or belonging to a connected wallet. Reported pins enter a reviewer queue at /review. A reviewer key is stored only in the Vercel server environment and must never be committed. Hiding a pin removes it from the app while its on-chain record remains public.
+
+The opt-in /study page collects anonymous answers to a hypothetical wayfinding scenario. No user research results are claimed until people participate. These additions are currently local and are not part of the live deployment until a new deployment is completed.

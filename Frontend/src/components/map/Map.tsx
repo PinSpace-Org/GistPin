@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
-import { Conversation, Timeline, remember } from './Conversation';
+import { Lifecycle } from './Lifecycle';
+import { Conversation, Timeline, Inbox, remember } from './Conversation';
 import { isQuestion } from './data';
 import { History, MessageCircle, RadioTower } from 'lucide-react';
 import { type ComponentProps, useMemo, useState, useEffect, useRef, useCallback } from 'react';
@@ -196,6 +197,8 @@ export default function Map() {
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState('');
   const [timeline, setTimeline] = useState(false);
+  const [inbox, setInbox] = useState(false);
+  const [activityCount, setActivityCount] = useState(0);
   const [kind, setKind] = useState<'update' | 'question'>('update');
   const [popup, setPopup] = useState(false);
   const [compose, setCompose] = useState(false);
@@ -212,6 +215,27 @@ export default function Map() {
   const [tilesFailed, setTilesFailed] = useState(false);
   const live = selected ? pins.find((p) => p.id === selected.id) || selected : null;
   const origin = latLng(center);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const seen = JSON.parse(localStorage.getItem('gistpin:activity-seen') || '[]');
+        const events = await api<{ key: string }[]>('activity', {
+          ids: JSON.parse(localStorage.getItem('my-pins') || '[]'),
+          wallet,
+        });
+        if (active) setActivityCount(events.filter((e) => !seen.includes(e.key)).length);
+      } catch {
+        /* Keep map available if activity is offline. */
+      }
+    }
+    load();
+    const timer = setInterval(load, 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [wallet, inbox]);
   const [seen, setSeen] = useState<Record<string, string>>(readSeen);
   const activeId = live && !mobileMap && !compose ? live.id : null;
   const version = live ? revision(live) : '';
@@ -380,7 +404,18 @@ export default function Map() {
           open(pin);
         } else if (id) setNotice('Pin unavailable on this index.');
 
-        setPending(localStorage.getItem('pending-tx') || '');
+        const pendingTx = localStorage.getItem('pending-tx');
+        const pendingRequest = localStorage.getItem('gistpin:request-id');
+        if (pendingTx) setPending(pendingTx);
+        else if (pendingRequest)
+          api<{ tx?: string }>('recover/' + pendingRequest)
+            .then((r) => {
+              if (r.tx) {
+                setPending(r.tx);
+                localStorage.setItem('pending-tx', r.tx);
+              }
+            })
+            .catch(() => {});
       }
     } catch {
       setOffline(true);
@@ -445,8 +480,11 @@ export default function Map() {
         'status/' + hash,
       );
       if (result.failed || result.unknown) {
-        setPending('');
-        localStorage.removeItem('pending-tx');
+        if (result.failed) {
+          setPending('');
+          localStorage.removeItem('pending-tx');
+          localStorage.removeItem('gistpin:request-id');
+        }
         setNotice(
           result.failed
             ? 'Stellar rejected the transaction.'
@@ -457,6 +495,7 @@ export default function Map() {
       if (!result.pending) {
         setPending('');
         localStorage.removeItem('pending-tx');
+        localStorage.removeItem('gistpin:request-id');
         setExamples(false);
         await reload();
         setText('');
@@ -467,6 +506,11 @@ export default function Map() {
           setNotice('Response recorded on Stellar.');
         else {
           remember(result.id);
+          const key = localStorage.getItem('gistpin:pending-owner');
+          if (key) {
+            localStorage.setItem('gistpin:owner:' + result.id, key);
+            localStorage.removeItem('gistpin:pending-owner');
+          }
           setTimeline(false);
           open({ ...result, votes: [] });
           setJustPosted(result.id);
@@ -525,12 +569,17 @@ export default function Map() {
       setConfirmedId('');
       setBusy('Preparing report…');
       const author = response || signed ? wallet || (await connect()) : undefined;
+      const requestId = crypto.randomUUID();
+      localStorage.setItem('gistpin:request-id', requestId);
+      if (!response && !signed) localStorage.setItem('gistpin:pending-owner', crypto.randomUUID());
       let result = await api<Draft>(
         'posts',
         response
-          ? { category: response, parent: live?.id, author }
+          ? { category: response, parent: live?.id, author, requestId }
           : {
               text,
+              requestId,
+              ownerKey: localStorage.getItem('gistpin:pending-owner'),
               category,
               ttl,
               author,
@@ -549,7 +598,11 @@ export default function Map() {
           address: author,
         });
         if (!signature.signedTxXdr) throw Error('Signature declined. Nothing sent.');
-        result = await api<Draft>('posts', { signed: signature.signedTxXdr, token: result.token });
+        result = await api<Draft>('posts', {
+          signed: signature.signedTxXdr,
+          token: result.token,
+          requestId,
+        });
       }
       setPending(result.tx);
       localStorage.setItem('pending-tx', result.tx);
@@ -653,6 +706,18 @@ export default function Map() {
           <History size={18} />
           <span>My timeline</span>
         </button>
+        <button
+          className="outline"
+          onClick={() => {
+            setInbox(true);
+            setTimeline(false);
+            select(null);
+            setCompose(false);
+            setMobileMap(false);
+          }}
+        >
+          Activity {activityCount > 0 && '· ' + activityCount}
+        </button>
         <span className="network">
           <i />
           Stellar Testnet
@@ -699,7 +764,19 @@ export default function Map() {
               </button>
             </div>
           )}
-          {timeline && !live ? (
+          {inbox ? (
+            <Inbox
+              wallet={wallet}
+              close={() => {
+                setInbox(false);
+                setActivityCount(0);
+              }}
+              open={(p) => {
+                setInbox(false);
+                open(p);
+              }}
+            />
+          ) : timeline && !live ? (
             <Timeline wallet={wallet} now={now} open={open} close={() => setTimeline(false)} />
           ) : compose ? (
             <div className="panel">
@@ -909,6 +986,7 @@ export default function Map() {
                       minute: '2-digit',
                     })}
                   </div>
+                  <Lifecycle pin={live} wallet={wallet} onChange={reload} />
                   {!receipt?.hidden && live.id !== '7' && (
                     <Conversation key={live.id} pin={live} now={now} onChange={reload} />
                   )}

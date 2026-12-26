@@ -12,6 +12,12 @@ export const isQuestion = (p: Pin) => (p.kind ? p.kind === 'question' : p.text.i
 export interface Pin {
   kind?: 'update' | 'question';
   replyCount?: number;
+  resolved?: boolean;
+  receiptId?: string;
+  root?: string;
+  previous?: string;
+  action?: string;
+  history?: {id:string;text:string;tx:string;action:string;created:number;hash:string}[];
   id: string;
   category: Topic;
   text: string;
@@ -96,7 +102,9 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
 export async function fingerprint(p: Pin, text = p.text) {
   const data = new TextEncoder().encode(
     JSON.stringify(
-      p.kind
+      p.root
+        ? ['gistpin:v3',p.root,p.previous,p.action,p.kind,p.cell,p.category,text]
+        : p.kind
         ? ['gistpin:v2', p.kind, p.cell, p.category, text]
         : ['gistpin:v1', p.cell, p.category, text],
     ),

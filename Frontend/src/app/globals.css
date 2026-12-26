@@ -1343,3 +1343,20 @@ button.outline:focus-visible {
     to { transform: scale(1.45); opacity: 0; }
   }
 }
+.lifecycle{padding:16px 0;border-top:1px solid var(--line);display:grid;gap:10px}
+.lifecycle textarea{width:100%;margin-top:8px}
+.lifecycle .actions{display:flex;flex-wrap:wrap}
+.study{display:block;max-width:660px;margin:0 auto;padding:38px 20px;min-height:100vh}
+.study h1{font:800 clamp(38px,7vw,64px)/1.1 'Manrope Variable',system-ui;letter-spacing:-.055em;margin:55px 0 24px}
+.study p{font-size:18px;line-height:1.6}
+.study .choices{display:flex;gap:9px;flex-wrap:wrap;margin:25px 0}
+.study button{border:1px solid #9eafa7;border-radius:12px;padding:11px 16px}
+.study button.on,.studySubmit{background:#bd450d;color:white}
+.study label{display:block;margin:22px 0}
+.study textarea{display:block;width:100%;height:110px;margin-top:10px;padding:12px}
+.study input[type=range]{vertical-align:middle}
+.study .muted{font-size:13px}
+.reviewItem{padding:18px 0;border-bottom:1px solid #d7e2d9}
+.reviewItem h2{font-size:19px}
+.reviewItem .actions{display:flex;gap:10px}
+.reviewItem button{padding:10px 15px;border:1px solid #bccdc0;border-radius:9px}

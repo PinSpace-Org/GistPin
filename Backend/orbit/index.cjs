@@ -1,3 +1,4 @@
+const { owner, revision, collect } = require('./lifecycle.cjs');
 const store = require('./store.cjs');
 const { GeoService } = require('../dist/geo/geo.service');
 const { Keypair, TransactionBuilder } = require('./sdk.cjs');
@@ -58,7 +59,7 @@ function parse(input, parent) {
 }
 function verify(pin, g) {
   return (
-    pin.id === g.id &&
+    (pin.receiptId || pin.id) === g.id &&
     pin.cell === g.cell &&
     chain.digest(pin) === g.hash &&
     pin.author === g.author &&
@@ -71,19 +72,26 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
   const app = express();
   const db = store(file, connectionString);
   const question = (p) => (p.kind ? p.kind === 'question' : p.text.includes('?'));
-  const closes = (p) => (question(p) ? Math.max(p.expires, p.created + 604800) : p.expires);
-  const all = async () =>
-    (
-      await db.rows(`SELECT payload,
-    (SELECT count(*) FROM replies WHERE pin=posts.id) AS n
-    FROM posts WHERE state='ok' ORDER BY submitted DESC`)
-    ).map((r) => ({ ...JSON.parse(r.payload), replyCount: Number(r.n) }));
-  const find = async (id) => {
-    if (typeof id !== 'string') return;
-    const row = await db.one("SELECT payload FROM posts WHERE id=? AND state='ok'", id);
-    const pin = row && JSON.parse(row.payload);
-    return pin?.parent ? undefined : pin;
+  const closes = (p) =>
+    p.resolved
+      ? p.created
+      : question(p)
+        ? Math.max(p.expires, (p.originalCreated || p.created) + 604800)
+        : p.expires;
+  const all = async (includeHidden = false) => {
+    const rows =
+      await db.rows(`SELECT payload,(SELECT count(*) FROM replies WHERE pin=posts.id) AS n
+       FROM posts WHERE state='ok' ORDER BY submitted DESC`);
+    const hidden = new Set(
+      includeHidden
+        ? []
+        : (await db.rows("SELECT pin FROM flags WHERE state='hidden'")).map((r) => r.pin),
+    );
+    return collect(rows.map((r) => ({ ...JSON.parse(r.payload), replyCount: Number(r.n) }))).filter(
+      (p) => !hidden.has(p.id),
+    );
   };
+  const find = async (id) => (await all()).find((p) => p.id === id && !p.parent);
   if (connectionString && process.env.VERCEL) app.set('trust proxy', 1);
   let queue = Promise.resolve();
   app.use(express.json({ limit: '24kb' }));
@@ -96,7 +104,7 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
         (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
       )
         return res.sendStatus(403);
-      if (!(await db.allow(req.ip)))
+      if (req.path !== '/activity' && !(await db.allow(req.ip)))
         return res.status(429).json({ error: 'Please wait a minute before posting again.' });
     }
     next();
@@ -105,13 +113,17 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
     const row = await db.one('SELECT * FROM posts WHERE tx=?', tx);
     requireInput(row, 'Unknown transaction.');
     const pin = JSON.parse(row.payload);
-    if (row.state === 'ok') return pin;
+    if (row.state === 'ok') return pin.root ? (await find(pin.root)) || { tx, failed: true } : pin;
     if (row.state !== 'pending') return { tx, failed: true };
     let id;
     try {
       id = await chain.receipt(tx);
     } catch (err) {
-      if (err.message === 'Transaction failed') return { tx, failed: true };
+      if (err.message === 'Transaction failed') {
+        await db.rows("UPDATE posts SET state='failed' WHERE tx=?", tx);
+        await db.rows('UPDATE submissions SET predecessor=NULL WHERE tx=?', tx);
+        return { tx, failed: true };
+      }
       throw err;
     }
     if (!id && Date.now() - row.submitted > 240000) return { tx, unknown: true };
@@ -125,9 +137,9 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
       id,
       tx,
     );
-    return result;
+    return pin.root ? (await find(pin.root)) || { tx, failed: true } : result;
   }
-  async function submit(pin, tx) {
+  async function submit(pin, tx, requestId, credential) {
     const hash = tx.hash().toString('hex');
     await db.rows(
       "INSERT INTO posts VALUES(?,NULL,?,?,'pending')",
@@ -135,6 +147,19 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
       JSON.stringify(pin),
       Date.now(),
     );
+    const reserved = await db.one(
+      'INSERT INTO submissions(tx, request_id,credential,predecessor) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING tx',
+      hash,
+      requestId,
+      credential,
+      pin.root ? pin.root + ':' + pin.previous : null,
+    );
+    if (!reserved) {
+      await db.rows("UPDATE posts SET state='failed' WHERE tx=?", hash);
+      const prior = await db.one('SELECT tx FROM submissions WHERE request_id=?', requestId);
+      if (prior) return { tx: prior.tx, pending: true };
+      requireInput(false, 'An update already exists. Refresh or recover the previous transaction.');
+    }
     let sent;
     try {
       sent = await chain.server.sendTransaction(tx);
@@ -143,12 +168,17 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
     }
     if (!['PENDING', 'DUPLICATE'].includes(sent.status)) {
       await db.rows("UPDATE posts SET state='failed' WHERE tx=?", hash);
+      await db.rows('UPDATE submissions SET predecessor=NULL WHERE tx=?', hash);
       throw Error('Submission rejected');
     }
     return { tx: hash, pending: true };
   }
   app.post('/api/posts', async (req, res) => {
     const job = queue.then(async () => {
+      const requestId = req.body.requestId || randomUUID();
+      requireInput(typeof requestId === 'string' && /^[a-f0-9-]{36}$/i.test(requestId));
+      const existing = await db.one('SELECT tx FROM submissions WHERE request_id=?', requestId);
+      if (existing) return { tx: existing.tx, pending: true };
       if (req.body.signed) {
         const d = await db.take('post:' + req.body.token);
         requireInput(d, 'Wallet request expired. Try again.');
@@ -161,31 +191,68 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
           'Signature does not match.',
         );
 
-        return submit(d.pin, tx);
+        if (d.pin.root) {
+          const current = await find(d.pin.root);
+          requireInput(
+            current && !current.resolved && current.hash === d.pin.previous,
+            'Pin changed. Start again.',
+          );
+        }
+        const inherited = d.pin.root
+          ? (
+              await db.one(
+                'SELECT credential FROM submissions WHERE tx=?',
+                (await find(d.pin.root))?.tx,
+              )
+            )?.credential
+          : null;
+        return submit(d.pin, tx, requestId, inherited);
       }
       const parent = req.body.parent ? await find(req.body.parent) : null;
       if (req.body.parent) {
-        requireInput(parent, 'Report not found.');
-        const original = await chain.read(parent.id);
+        requireInput(parent && !parent.resolved, 'Report not found.');
+        const original = await chain.read(parent.receiptId || parent.id);
         requireInput(
           !original.hidden && verify(parent, original),
           'This report is no longer available.',
         );
       }
-      const pin = parse(req.body, parent);
+      let pin;
+      if (req.body.root) {
+        const prior = await find(req.body.root);
+        const credential =
+          prior &&
+          (await db.one('SELECT credential FROM submissions WHERE tx=?', prior.tx))?.credential;
+        pin = revision(req.body, prior, credential, requireInput);
+        const record = await chain.read(prior.receiptId || prior.id);
+        requireInput(!record.hidden && verify(prior, record), 'Prior receipt mismatch.');
+      } else pin = parse(req.body, parent);
       const tx = await chain.prepare(pin, pin.author ? Keypair.fromPublicKey(pin.author) : null);
       if (pin.author) {
         const token = randomUUID();
         await db.save('post:' + token, { pin, hash: tx.hash().toString('hex') }, 150000);
         return { token, xdr: tx.toXDR(), network: chain.networkPassphrase };
       }
-      return submit(pin, tx);
+      const credential = pin.root
+        ? (
+            await db.one(
+              'SELECT credential FROM submissions WHERE tx=?',
+              (await find(pin.root))?.tx,
+            )
+          )?.credential
+        : owner(req.body.ownerKey);
+      return submit(pin, tx, requestId, credential);
     });
     queue = job.catch(() => {});
     res.json(await job);
   });
   require('./tips.cjs')(app, find, verify, requireInput, db);
   app.get('/api/status/:tx', async (req, res) => res.json(await settle(req.params.tx)));
+  app.get('/api/recover/:id', async (req, res) => {
+    const prior = await db.one('SELECT tx FROM submissions WHERE request_id=?', req.params.id);
+    res.json(prior || { missing: true });
+  });
+  require('./community.cjs')(app, db, all, find, requireInput);
   // Guest history is referenced by IDs saved on the posting browser. No guest directory.
   app.post('/api/timeline', async (req, res) => {
     const { ids = [], wallet } = req.body;
@@ -252,13 +319,15 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
       rows
         .filter(
           (p) =>
-            !p.parent && !p.hidden && (p.expires > Date.now() / 1000 || p.id === req.query.pin),
+            !p.parent &&
+            !p.hidden &&
+            ((!p.resolved && p.expires > Date.now() / 1000) || p.id === req.query.pin),
         )
         .map((p) => ({
           ...p,
           replyCount: p.replyCount || 0,
           votes: [...votes.values()]
-            .filter((v) => v.parent === p.id)
+            .filter((v) => v.parent === p.id && v.text.endsWith(p.hash))
             .map(({ category, author, tx, id }) => ({ category, author, tx, id })),
         })),
     );
@@ -266,7 +335,7 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
   app.get('/api/check/:id', async (req, res) => {
     const p = (await find(req.params.id)) || (req.params.id === example.id ? example : null);
     requireInput(p, 'This index has no matching post.');
-    const g = await chain.read(p.id);
+    const g = await chain.read(p.receiptId || p.id);
     if (g.hidden) await db.rows("UPDATE posts SET state='hidden' WHERE id=?", p.id);
     res.json({ ...g, matches: verify(p, g), contract: chain.registry.contractId() });
   });

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" role="img" aria-label="An illustrated street with a bus, café, crossing and community notices">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#d8ede2"/><stop offset="1" stop-color="#f7efdf"/></linearGradient><linearGradient id="road" x2="0" y2="1"><stop stop-color="#425b55"/><stop offset="1" stop-color="#263d38"/></linearGradient></defs>
+<rect width="1000" height="620" fill="url(#sky)"/>
+<circle cx="838" cy="112" r="56" fill="#f2bd76"/>
+<path fill="#a6c8b2" d="M0 250q130-80 251 0t252-20 267 3 230-46v200H0Z"/>
+<g fill="#f0e9dc"><path d="M0 225h164v230H0zM184 285h170v170H184zM380 214h220v241H380zM622 265h161v190H622zM804 186h196v269H804z"/></g>
+<g fill="#c8d8ca"><path d="M15 253h30v38H15zM58 253h30v38H58zM101 253h30v38h-30zM213 311h42v36h-42zM270 311h42v36h-42zM408 246h38v45h-38zM469 246h38v45h-38zM530 246h38v45h-38zM653 291h34v44h-34zM704 291h34v44h-34zM828 217h35v45h-35zM886 217h35v45h-35zM944 217h35v45h-35z"/></g>
+<path fill="#bd450d" d="M184 350h170v36H184z"/><text x="217" y="376" font-size="22" font-family="sans-serif" font-weight="bold" fill="white">CAFÉ</text>
+<path fill="#123e34" d="M400 338h180v80H400z"/><text x="421" y="380" font-size="20" font-family="sans-serif" font-weight="bold" fill="#e8f4e8">COMMUNITY</text>
+<path fill="#e4bb7c" d="M16 325h120v65H16z"/><text x="31" y="363" font-size="20" font-family="sans-serif" font-weight="bold" fill="#123e34">BUS STOP</text>
+<path fill="#92b98e" d="M815 351h186v104H815z"/>
+<path fill="#ebeee4" d="M0 435h1000v72H0z"/>
+<path fill="url(#road)" d="M0 507h1000v113H0z"/>
+<path stroke="#f5e7be" stroke-width="5" stroke-dasharray="42 31" d="M0 574h1000"/>
+<g fill="#fff6e7"><path d="M690 513h19l-13 55h-27zM728 513h19l-4 55h-27zM766 513h19l5 55h-27zM804 513h19l15 55h-27z"/></g>
+<g transform="translate(492 426)"><circle cy="-43" r="16" fill="#aa6c49"/><path d="M-18-25h36l13 66H-31Z" fill="#bd450d"/><path d="M-10 38h10l-8 58h-12zM9 38h10l10 58H18z" fill="#253b36"/><path d="M-16-13l-20 45M17-13l20 45" stroke="#aa6c49" stroke-width="9" stroke-linecap="round"/></g>
+<g transform="translate(731 441)"><circle cy="-31" r="13" fill="#8a593f"/><path d="M-14-17h29l13 46h-55z" fill="#1c705e"/><path d="M-6 25v55M10 25l13 55" stroke="#243934" stroke-width="10"/></g>
+<g transform="translate(34 423)"><rect x="0" y="5" width="145" height="69" rx="12" fill="#f3b870"/><rect x="16" y="19" width="55" height="25" fill="#b6d6ce"/><rect x="80" y="19" width="48" height="25" fill="#b6d6ce"/><circle cx="34" cy="74" r="11" fill="#213f3a"/><circle cx="112" cy="74" r="11" fill="#213f3a"/></g>
+</svg>

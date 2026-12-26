@@ -15,11 +15,15 @@ const networkPassphrase = Networks.TESTNET;
 const server = new rpc.Server('https://soroban-testnet.stellar.org', { timeout: 18000 });
 const registry = new Contract('CCOVX5S3SYHVKUKM3NUXLH6COIYLV5BL3XD6HPFLLR4VLQEQGINJMDRV');
 const u64 = (n) => sc(BigInt(n), { type: 'u64' });
-const digest = ({ cell, category, text, kind }) =>
+const digest = ({ cell, category, text, kind, root, previous, action }) =>
   createHash('sha256')
     .update(
       JSON.stringify(
-        kind ? ['gistpin:v2', kind, cell, category, text] : ['gistpin:v1', cell, category, text],
+        root
+          ? ['gistpin:v3', root, previous, action, kind, cell, category, text]
+          : kind
+            ? ['gistpin:v2', kind, cell, category, text]
+            : ['gistpin:v1', cell, category, text],
       ),
     )
     .digest('hex');

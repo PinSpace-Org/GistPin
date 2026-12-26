@@ -1,104 +1,109 @@
 import Image from 'next/image';
-import { ArrowUpRight, ArrowRight, MapPinned, MessagesSquare, ShieldCheck } from 'lucide-react';
-import Neighborhood from '@/components/landing/Neighborhood';
+import Link from 'next/link';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import styles from './home.module.css';
-
 export const metadata = {
-  title: 'GistPin · What’s happening nearby?',
-  description:
-    'Find local updates, ask neighbors a question and check when a report was posted on Stellar Testnet.',
+  title: 'GistPin · Know what’s happening nearby',
+  description: 'See what changed on your street. Check the original on Stellar Testnet.',
 };
-
-const steps = [
-  [
-    MapPinned,
-    'See what’s nearby',
-    'Browse the map or pick a city. Filter by distance, then check how long each update has left.',
-  ],
-  [
-    MessagesSquare,
-    'Ask or share',
-    'Ask a question or post what you saw. Choose an approximate area or a precise spot. Neighbors can reply right on the pin.',
-  ],
-  [
-    ShieldCheck,
-    'Check the original',
-    'Compare a forwarded message with its Stellar Testnet receipt. A match confirms the wording and timestamp. You still need to judge the report.',
-  ],
-] as const;
-
 export default function Home() {
   return (
-    <div className={styles.home}>
-      <nav aria-label="Main navigation">
+    <div className={styles.page}>
+      <header>
         <Image src="/gistpin.svg" alt="GistPin" width={145} height={38} priority />
-        <a href="#how">How it works</a>
-        <a className={styles.navButton} href="/map">
-          Open map <ArrowUpRight size={17} />
-        </a>
-      </nav>
-      <div role="main">
-        <div className={styles.hero}>
-          <div>
+        <nav>
+          <a href="#street">Walk the street</a>
+          <Link href="/map">
+            Open the map <ArrowUpRight size={17} />
+          </Link>
+        </nav>
+      </header>
+      <main>
+        <section className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}>A clearer view of your neighbourhood</p>
             <h1>
-              What’s happening <em>near you?</em>
+              Know the street
+              <br />
+              <em>before you go.</em>
             </h1>
             <p>
-              Catch a bus detour, find a late-night food spot or ask the neighbors. GistPin puts
-              local updates on a map while they’re still useful.
+              One block can change your plans. See what’s happening nearby, ask a neighbour, and
+              check when an update was first posted.
             </p>
-            <a className={styles.cta} href="/map">
-              Explore the map <ArrowRight size={20} />
-            </a>
-            <span className={styles.note}>No wallet needed to browse or post as a guest.</span>
+            <Link className={styles.cta} href="/map">
+              Explore nearby <ArrowRight size={20} />
+            </Link>
+            <small>Browse freely. Share a pin as a guest or with a Stellar wallet.</small>
           </div>
-          <Neighborhood />
-        </div>
-        <div id="how" className={styles.how}>
-          <h2>How GistPin works</h2>
-          <div className={styles.steps}>
-            {steps.map(([Icon, title, body]) => (
-              <div key={title}>
-                <Icon size={26} />
-                <h3>{title}</h3>
-                <p>{body}</p>
-              </div>
-            ))}
+          <div className={styles.scene}>
+            <Image
+              src="/street.svg"
+              alt="A person walking past a bus stop, café and community notice"
+              width={1000}
+              height={620}
+              priority
+            />
+            <span className={styles.calloutOne}>Bus stop moved · 12 min ago</span>
+            <span className={styles.calloutTwo}>Café open · 5 min ago</span>
+            <span className={styles.calloutThree}>Crossing update · 2 min ago</span>
           </div>
-        </div>
-        <div className={styles.details}>
-          <details>
-            <summary>What happens when a pin expires?</summary>
+        </section>
+        <section id="street" className={styles.walk}>
+          <p className={styles.eyebrow}>Walk with GistPin</p>
+          <div className={styles.beat}>
+            <b>01 / On your way</b>
+            <h2>
+              See the detour <em>before it slows you down.</em>
+            </h2>
             <p>
-              Choose 15 minutes to 7 days on the map. After that, find your posts in My timeline on
-              the same browser or reconnect the wallet you signed with.
+              A local pin appears near your route. Choose a category, search the area, and see when
+              it expires.
             </p>
-          </details>
-          <details>
-            <summary>Who can see my location?</summary>
+          </div>
+          <div className={styles.beat}>
+            <b>02 / Around the corner</b>
+            <h2>
+              Ask what you <em>actually need.</em>
+            </h2>
             <p>
-              Browsing doesn’t post your location. When you publish, the area or precise spot you
-              choose stays public on Stellar Testnet even after the pin expires. Use approximate
-              placement to keep the exact spot private.
+              Need a quiet café or a bus that is still running? Ask nearby and keep the answer
+              attached to that place.
             </p>
-          </details>
-          <details>
-            <summary>Can I see a real receipt?</summary>
+          </div>
+          <div className={styles.beat}>
+            <b>03 / Before you share</b>
+            <h2>
+              Check the original. <em>Then decide.</em>
+            </h2>
             <p>
-              Open an expired sample pin and use Check a forwarded copy to see how changing a word
-              affects verification.
+              Compare the wording of a forwarded alert with its Stellar Testnet receipt. See
+              corrections and resolutions as they happen.
             </p>
-            <a href="/map?pin=7">
-              Inspect a Testnet receipt <ArrowUpRight size={16} />
-            </a>
-          </details>
-        </div>
-      </div>
+          </div>
+        </section>
+        <section className={styles.finish}>
+          <p className={styles.eyebrow}>A public trail, with context</p>
+          <h2>Fresh updates belong on a map. Their history belongs with them.</h2>
+          <p>
+            Choose an approximate or precise location. Posts can expire from the live map while
+            their Testnet receipts stay available to check. A matching receipt confirms the wording
+            and time, and leaves the judgement to you.
+          </p>
+          <div>
+            <Link className={styles.cta} href="/map">
+              Open the map <ArrowRight size={18} />
+            </Link>
+            <Link href="/map?pin=20">
+              See a real Testnet pin <ArrowUpRight size={17} />
+            </Link>
+          </div>
+        </section>
+      </main>
       <footer>
-        GistPin · Stellar Testnet{' '}
-        <a href="/map">
-          Open map <ArrowRight size={16} />
-        </a>
+        <Image src="/gistpin.svg" alt="GistPin" width={110} height={30} />
+        <span>Local context, on Stellar Testnet.</span>
+        <Link href="/study">Help shape GistPin</Link>
       </footer>
     </div>
   );

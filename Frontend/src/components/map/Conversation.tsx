@@ -47,6 +47,16 @@ export function Conversation({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(() => ids('saved-pins').includes(pin.id));
+  const [report, setReport] = useState('');
+  const [reported, setReported] = useState(false);
+  async function sendReport() {
+    try {
+      await api('report/' + pin.id, { reason: report });
+      setReported(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Report unavailable.');
+    }
+  }
   const question = isQuestion(pin);
   useEffect(() => {
     let active = true;
@@ -124,11 +134,109 @@ export function Conversation({
         <small>Conversation closed · {stamp(thread.closes)}</small>
       ) : null}
       {error && <p role="alert">{error}</p>}
+      {!pin.sample && (
+        <details>
+          <summary>Report this pin</summary>
+          <p>Tell the review team why this pin needs a closer look.</p>
+          <select
+            aria-label="Report reason"
+            value={report}
+            onChange={(e) => setReport(e.target.value)}
+          >
+            <option value="">Choose a reason</option>
+            {[
+              'Spam',
+              'Harassment',
+              'False information',
+              'Private information',
+              'Dangerous content',
+            ].map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+          <button className="outline" disabled={!report || reported} onClick={sendReport}>
+            {reported ? 'Report received' : 'Send report'}
+          </button>
+        </details>
+      )}
       {thread?.items.map((item) => (
         <article key={item.id}>
           <small>Guest · {stamp(item.created)}</small>
           <p>{item.body}</p>
         </article>
+      ))}
+    </div>
+  );
+}
+export function Inbox({
+  close,
+  wallet,
+  open,
+}: {
+  close: () => void;
+  wallet: string;
+  open: (p: Pin) => void;
+}) {
+  const [items, setItems] = useState<
+    { key: string; pin: string; label: string; time: number; body: string; tx?: string }[]
+  >([]);
+  const [pins, setPins] = useState<Pin[]>([]);
+  const [error, setError] = useState('');
+  const [seen, setSeen] = useState<string[]>(() => ids('gistpin:activity-seen'));
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [events, history] = await Promise.all([
+          api<typeof items>('activity', { ids: ids('my-pins'), wallet }),
+          api<Pin[]>('timeline', { ids: ids('my-pins'), wallet }),
+        ]);
+        if (active) {
+          setItems(events);
+          setPins(history);
+          setError('');
+        }
+      } catch {
+        if (active) setError('Inbox unavailable. Try again.');
+      }
+    }
+    load();
+    const timer = setInterval(load, 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [wallet]);
+  function view(pinId: string, key: string) {
+    const next = [key, ...seen.filter((v) => v !== key)].slice(0, 200);
+    setSeen(next);
+    localStorage.setItem('gistpin:activity-seen', JSON.stringify(next));
+    const pin = pins.find((p) => p.id === pinId);
+    if (pin) open(pin);
+  }
+  return (
+    <div className="panel timeline">
+      <button className="back" onClick={close}>
+        <ArrowLeft size={16} />
+        Nearby updates
+      </button>
+      <h1>Activity</h1>
+      <p className="muted">
+        Replies, community checks and tips on your pins in this browser or connected wallet.
+        Refreshes every 15 seconds.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      {!items.length && !error && <p className="muted">No activity yet.</p>}
+      {items.map((e) => (
+        <button className="entry" key={e.key} onClick={() => view(e.pin, e.key)}>
+          <small>
+            {stamp(e.time)} {seen.includes(e.key) ? '' : '· New'}
+          </small>
+          <strong>
+            {e.label} · Pin #{e.pin}
+          </strong>
+          <span>{e.body}</span>
+        </button>
       ))}
     </div>
   );
