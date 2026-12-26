@@ -397,7 +397,8 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
       error:
         err.status === 400
           ? err.message
-          : 'Testnet unavailable. Check wallet funding, connection and posting cooldown.',
+          : 'Stellar Testnet didn’t respond. Wait a moment and try again.',
+      code: err.code === 'unfunded' ? err.code : undefined,
     });
   });
   if (!connectionString)

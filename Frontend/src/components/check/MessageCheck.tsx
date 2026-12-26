@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { api, explorer, type Topic } from '../map/data';
+import { Skeleton } from '../map/Working';
 import { changes } from './diff';
 
 type Verdict = 'current' | 'resolved' | 'expired' | 'superseded' | 'altered' | 'unknown';
@@ -33,7 +34,8 @@ type Result = {
 // The bundled demo pin was corrected on Testnet, so its first wording is out of date.
 const outdated =
   'Demo · Route 14 is boarding on Market Street while the terminal entrance is closed.';
-const altered = 'Demo · Route 14 is boarding on Harbour Road. The Market Street stop closed at noon.';
+const altered =
+  'Demo · Route 14 is boarding on Harbour Road. The Market Street stop closed at noon.';
 const verdicts: Record<Verdict, { Icon: typeof Clock3; title: string; detail: string }> = {
   current: {
     Icon: CircleCheck,
@@ -78,9 +80,7 @@ function Marked({ text, against }: { text: string; against: string }) {
   return (
     <p className="checkText">
       {changes(text, against).map((part, i) => (
-        <span key={i}>
-          {part.changed ? <mark>{part.text}</mark> : part.text}{' '}
-        </span>
+        <span key={i}>{part.changed ? <mark>{part.text}</mark> : part.text} </span>
       ))}
     </p>
   );
@@ -146,6 +146,7 @@ export function MessageCheck() {
         </button>
       </div>
       <div aria-live="polite">
+        {busy && <Skeleton rows={1} label="Checking the message against Stellar" />}
         {error && <p role="alert">{error}</p>}
         {result && view && (
           <section className={'verdict ' + result.verdict}>

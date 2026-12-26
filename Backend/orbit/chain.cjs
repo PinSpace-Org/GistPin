@@ -92,10 +92,22 @@ function reserveSlots(tx) {
     sorobanData: data.build(),
   }).build();
 }
+// An account only exists on Testnet once it has been funded.
+async function load(publicKey) {
+  try {
+    return await server.getAccount(publicKey);
+  } catch (err) {
+    if (!/Account not found/i.test(err.message)) throw err;
+    throw Object.assign(
+      Error('This wallet has no test XLM yet. Fund it for free, then publish again.'),
+      { status: 400, code: 'unfunded' },
+    );
+  }
+}
 async function prepare(pin, signer) {
   const guest = signer ? null : await account();
   const owner = signer || guest.pair;
-  const source = await server.getAccount(owner.publicKey());
+  const source = await (signer ? load(owner.publicKey()) : server.getAccount(owner.publicKey()));
   const op = registry.call(
     'post_gist',
     signer ? sc(Address.fromString(signer.publicKey())) : sc(null),
@@ -160,6 +172,7 @@ async function receipt(hash) {
   return String(id);
 }
 module.exports = {
+  load,
   reserveSlots,
   server,
   registry,

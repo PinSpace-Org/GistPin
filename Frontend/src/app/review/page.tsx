@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 type Flag = { pin: string; reason: string; state: string; created: number; text?: string };
 type Study = { choice: string; elapsed: number; confidence: number; note: string };
@@ -8,7 +9,9 @@ export default function Review() {
   const [flags, setFlags] = useState<Flag[]>([]);
   const [study, setStudy] = useState<Study[]>([]);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
   async function request(id?: string, state?: string) {
+    setBusy(id ? id + state : 'load');
     try {
       const res = await fetch('/api/review', {
         method: 'POST',
@@ -23,6 +26,8 @@ export default function Review() {
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load review.');
+    } finally {
+      setBusy('');
     }
   }
   return (
@@ -42,8 +47,9 @@ export default function Review() {
           onChange={(e) => setKey(e.target.value)}
         />
       </label>
-      <button className="studySubmit" disabled={!key} onClick={() => request()}>
-        Load reports
+      <button className="studySubmit" disabled={!key || !!busy} onClick={() => request()}>
+        {busy === 'load' && <LoaderCircle className="spin" size={18} />}
+        {busy === 'load' ? 'Loading…' : 'Load reports'}
       </button>
       {error && <p role="alert">{error}</p>}
       {flags.map((f) => (
@@ -55,8 +61,12 @@ export default function Review() {
           <p>Reason · {f.reason}</p>
           <Link href={'/map?pin=' + f.pin}>Inspect pin</Link>
           <div className="actions">
-            <button onClick={() => request(f.pin, 'hidden')}>Hide</button>
-            <button onClick={() => request(f.pin, 'dismissed')}>Dismiss</button>
+            <button disabled={!!busy} onClick={() => request(f.pin, 'hidden')}>
+              {busy === f.pin + 'hidden' ? 'Hiding…' : 'Hide'}
+            </button>
+            <button disabled={!!busy} onClick={() => request(f.pin, 'dismissed')}>
+              {busy === f.pin + 'dismissed' ? 'Dismissing…' : 'Dismiss'}
+            </button>
           </div>
         </article>
       ))}

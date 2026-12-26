@@ -1,5 +1,5 @@
 const { Asset, Operation, TransactionBuilder, Keypair, Memo } = require('./sdk.cjs');
-const { server, networkPassphrase, read } = require('./chain.cjs');
+const { server, networkPassphrase, read, load } = require('./chain.cjs');
 const { randomUUID } = require('node:crypto');
 
 // A tip spends only the sender's Testnet XLM. No relayer signature or secret.
@@ -38,7 +38,7 @@ function installTips(app, find, verify, requireInput, db) {
       'Pin expired or unverified.',
     );
     const signer = Keypair.fromPublicKey(from);
-    const tx = new TransactionBuilder(await server.getAccount(from), {
+    const tx = new TransactionBuilder(await load(from), {
       networkPassphrase,
       fee: '1000',
     })

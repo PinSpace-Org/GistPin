@@ -1,65 +1,71 @@
 'use client';
-import { useState } from 'react';
+import { type Dispatch, type SetStateAction, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
 import { api, explorer, Pin } from './data';
+import { publish, startWork, toStep, type Step, type Work } from './wallet';
+
+const names = {
+  edit: { title: 'Publishing your edit', done: 'Edit confirmed on Stellar.' },
+  correct: { title: 'Publishing your correction', done: 'Correction confirmed on Stellar.' },
+  resolve: { title: 'Resolving your pin', done: 'Pin resolved on Stellar.' },
+};
 export function Lifecycle({
   pin,
   wallet,
+  blocked,
+  setWork,
   onChange,
 }: {
   pin: Pin;
   wallet: string;
-  onChange: () => Promise<void>;
+  blocked: boolean;
+  setWork: Dispatch<SetStateAction<Work | null>>;
+  onChange: (message: string) => Promise<void>;
 }) {
   const [mode, setMode] = useState<'edit' | 'correct' | 'resolve' | ''>('');
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const guestKey =
     typeof window === 'undefined' ? null : localStorage.getItem('gistpin:owner:' + pin.id);
   const canEdit = !!pin.author ? wallet === pin.author : !!guestKey;
   async function submit() {
-    if (!mode || busy) return;
-    setBusy(true);
+    if (!mode || blocked) return;
+    setWork(startWork(names[mode].title, !!pin.author));
     setError('');
-    const requestId = crypto.randomUUID();
+    const step = (name: Step) => setWork((w) => toStep(w, name));
     try {
-      let result = await api<{ tx?: string; xdr?: string; token?: string }>('posts', {
-        root: pin.id,
-        previous: pin.hash,
-        action: mode,
-        text,
-        author: pin.author,
-        ownerKey: guestKey,
-        requestId,
-      });
-      if (result.xdr) {
-        const { signTransaction } = await import('@stellar/freighter-api');
-        const signed = await signTransaction(result.xdr, {
-          networkPassphrase: 'Test SDF Network ; September 2015',
-          address: wallet,
-        });
-        if (!signed.signedTxXdr) throw Error('Wallet signature cancelled.');
-        result = await api('posts', { signed: signed.signedTxXdr, token: result.token, requestId });
-      }
-      if (!result.tx) throw Error('No transaction returned.');
+      const tx = await publish(
+        {
+          root: pin.id,
+          previous: pin.hash,
+          action: mode,
+          text,
+          ownerKey: guestKey,
+          requestId: crypto.randomUUID(),
+        },
+        pin.author,
+        step,
+      );
+      if (!tx) throw Error('No transaction returned.');
+      step('Wait for confirmation');
       for (let i = 0; i < 18; i++) {
         const status = await api<{ pending?: boolean; failed?: boolean; unknown?: boolean }>(
-          'status/' + result.tx,
+          'status/' + tx,
         );
         if (status.failed) throw Error('Stellar did not record this update. Please try again.');
         if (status.unknown) throw Error('Check the transaction before retrying.');
         if (!status.pending) {
-          await onChange();
+          await onChange(names[mode].done);
           setMode('');
           return;
         }
         await new Promise((r) => setTimeout(r, 1800));
       }
-      throw Error('Confirmation is pending. Use the transaction link to check again.');
+      throw Error('Testnet hasn’t confirmed this yet. Wait a minute, then reload before retrying.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update pin.');
     } finally {
-      setBusy(false);
+      setWork(null);
     }
   }
   const open = canEdit && !pin.resolved && pin.expires > Date.now() / 1000;
@@ -89,6 +95,7 @@ export function Lifecycle({
             {(['edit', 'correct', 'resolve'] as const).map((k) => (
               <button
                 className="outline"
+                disabled={blocked}
                 key={k}
                 onClick={() => {
                   setMode(k);
@@ -113,10 +120,11 @@ export function Lifecycle({
                 />
               </label>
               <small>This creates a new public Stellar Testnet receipt.</small>
-              <button className="primary" disabled={busy || !text.trim()} onClick={submit}>
-                {busy ? 'Confirming…' : 'Publish ' + mode}
+              <button className="primary" disabled={blocked || !text.trim()} onClick={submit}>
+                {blocked && <LoaderCircle className="spin" size={16} />}
+                {blocked ? 'Publishing…' : 'Publish ' + mode}
               </button>
-              <button className="link" onClick={() => setMode('')}>
+              <button className="link" disabled={blocked} onClick={() => setMode('')}>
                 Cancel
               </button>
             </>
