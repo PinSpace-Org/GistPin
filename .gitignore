@@ -31,3 +31,6 @@ infrastructure/ci/reports/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+.vercel
+.env*

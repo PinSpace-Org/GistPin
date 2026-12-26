@@ -1,6 +1,6 @@
-const { DatabaseSync } = require('node:sqlite');
+const store = require('./store.cjs');
 const { GeoService } = require('../dist/geo/geo.service');
-const { Keypair, TransactionBuilder } = require('@stellar/stellar-sdk');
+const { Keypair, TransactionBuilder } = require('./sdk.cjs');
 const { randomUUID } = require('node:crypto');
 const express = require('express');
 const path = require('node:path');
@@ -67,29 +67,27 @@ function verify(pin, g) {
     g.expires - g.created === pin.ttl
   );
 }
-function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
-  const app = express(),
-    db = new DatabaseSync(file);
-  db.exec(
-    'CREATE TABLE IF NOT EXISTS posts (tx TEXT PRIMARY KEY, id TEXT UNIQUE, payload TEXT NOT NULL, submitted INTEGER, state TEXT)',
-  );
-  db.exec(
-    'CREATE TABLE IF NOT EXISTS replies (id INTEGER PRIMARY KEY, pin TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS replies_thread ON replies(pin,id)',
-  );
+function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionString) {
+  const app = express();
+  const db = store(file, connectionString);
   const question = (p) => (p.kind ? p.kind === 'question' : p.text.includes('?'));
   const closes = (p) => (question(p) ? Math.max(p.expires, p.created + 604800) : p.expires);
-  const count = db.prepare('SELECT count(*) AS n FROM replies WHERE pin=?');
-  const all = () =>
-    db
-      .prepare("SELECT payload FROM posts WHERE state='ok' ORDER BY submitted DESC")
-      .all()
-      .map((r) => JSON.parse(r.payload));
-  const find = (id) => all().find((p) => p.id === id && !p.parent);
-  const drafts = new Map(),
-    limits = new Map();
+  const all = async () =>
+    (
+      await db.rows(`SELECT payload,
+    (SELECT count(*) FROM replies WHERE pin=posts.id) AS n
+    FROM posts WHERE state='ok' ORDER BY submitted DESC`)
+    ).map((r) => ({ ...JSON.parse(r.payload), replyCount: Number(r.n) }));
+  const find = async (id) => {
+    if (typeof id !== 'string') return;
+    const row = await db.one("SELECT payload FROM posts WHERE id=? AND state='ok'", id);
+    const pin = row && JSON.parse(row.payload);
+    return pin?.parent ? undefined : pin;
+  };
+  if (connectionString && process.env.VERCEL) app.set('trust proxy', 1);
   let queue = Promise.resolve();
   app.use(express.json({ limit: '24kb' }));
-  app.use('/api', (req, res, next) => {
+  app.use('/api', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (req.method === 'POST') {
       requireInput(req.body && typeof req.body === 'object');
@@ -98,16 +96,13 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
         (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
       )
         return res.sendStatus(403);
-      const rate = limits.get(req.ip) || [];
-      const recent = rate.filter((t) => t > Date.now() - 60000);
-      if (recent.length >= 12)
+      if (!(await db.allow(req.ip)))
         return res.status(429).json({ error: 'Please wait a minute before posting again.' });
-      limits.set(req.ip, [...recent, Date.now()]);
     }
     next();
   });
   async function settle(tx) {
-    const row = db.prepare('SELECT * FROM posts WHERE tx=?').get(tx);
+    const row = await db.one('SELECT * FROM posts WHERE tx=?', tx);
     requireInput(row, 'Unknown transaction.');
     const pin = JSON.parse(row.payload);
     if (row.state === 'ok') return pin;
@@ -124,7 +119,8 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
     const g = await chain.read(id);
     requireInput(verify({ ...pin, id }, g), 'Registry mismatch. Report withheld.');
     const result = { ...pin, ...g, tx, ...geo.decode(pin.cell) };
-    db.prepare("UPDATE posts SET state='ok',payload=?,id=? WHERE tx=?").run(
+    await db.rows(
+      "UPDATE posts SET state='ok',payload=?,id=? WHERE tx=?",
       JSON.stringify(result),
       id,
       tx,
@@ -133,7 +129,8 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
   }
   async function submit(pin, tx) {
     const hash = tx.hash().toString('hex');
-    db.prepare("INSERT INTO posts VALUES(?,NULL,?,?,'pending')").run(
+    await db.rows(
+      "INSERT INTO posts VALUES(?,NULL,?,?,'pending')",
       hash,
       JSON.stringify(pin),
       Date.now(),
@@ -145,29 +142,28 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
       return { tx: hash, pending: true };
     }
     if (!['PENDING', 'DUPLICATE'].includes(sent.status)) {
-      db.prepare("UPDATE posts SET state='failed' WHERE tx=?").run(hash);
+      await db.rows("UPDATE posts SET state='failed' WHERE tx=?", hash);
       throw Error('Submission rejected');
     }
     return { tx: hash, pending: true };
   }
   app.post('/api/posts', async (req, res) => {
     const job = queue.then(async () => {
-      for (const [key, d] of drafts) if (d.until < Date.now()) drafts.delete(key);
       if (req.body.signed) {
-        const d = drafts.get(req.body.token);
+        const d = await db.take('post:' + req.body.token);
         requireInput(d, 'Wallet request expired. Try again.');
         const tx = TransactionBuilder.fromXDR(req.body.signed, chain.networkPassphrase);
         requireInput(
-          tx.hash().equals(d.hash) &&
+          tx.hash().toString('hex') === d.hash &&
             tx.signatures.some((s) =>
               Keypair.fromPublicKey(d.pin.author).verify(tx.hash(), s.signature()),
             ),
           'Signature does not match.',
         );
-        drafts.delete(req.body.token);
+
         return submit(d.pin, tx);
       }
-      const parent = req.body.parent ? find(req.body.parent) : null;
+      const parent = req.body.parent ? await find(req.body.parent) : null;
       if (req.body.parent) {
         requireInput(parent, 'Report not found.');
         const original = await chain.read(parent.id);
@@ -180,7 +176,7 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
       const tx = await chain.prepare(pin, pin.author ? Keypair.fromPublicKey(pin.author) : null);
       if (pin.author) {
         const token = randomUUID();
-        drafts.set(token, { pin, hash: tx.hash(), until: Date.now() + 150000 });
+        await db.save('post:' + token, { pin, hash: tx.hash().toString('hex') }, 150000);
         return { token, xdr: tx.toXDR(), network: chain.networkPassphrase };
       }
       return submit(pin, tx);
@@ -188,10 +184,10 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
     queue = job.catch(() => {});
     res.json(await job);
   });
-  require('./tips.cjs')(app, find, verify, requireInput);
+  require('./tips.cjs')(app, find, verify, requireInput, db);
   app.get('/api/status/:tx', async (req, res) => res.json(await settle(req.params.tx)));
   // Guest history is referenced by IDs saved on the posting browser. No guest directory.
-  app.post('/api/timeline', (req, res) => {
+  app.post('/api/timeline', async (req, res) => {
     const { ids = [], wallet } = req.body;
     requireInput(
       Array.isArray(ids) &&
@@ -200,29 +196,30 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
     );
     const wanted = new Set(ids);
     res.json(
-      all()
+      (await all())
         .filter(
           (p) => !p.hidden && !p.parent && (wanted.has(p.id) || (wallet && p.author === wallet)),
         )
-        .map((p) => ({ ...p, votes: [], replyCount: count.get(p.id).n })),
+        .map((p) => ({ ...p, votes: [], replyCount: p.replyCount || 0 })),
     );
   });
-  const thread = (req) => {
-    const p = find(req.params.id);
+  const thread = async (req) => {
+    const p = await find(req.params.id);
     requireInput(p && !p.hidden, 'Conversation unavailable.');
     return p;
   };
-  app.get('/api/thread/:id', (req, res) => {
-    const p = thread(req);
+  app.get('/api/thread/:id', async (req, res) => {
+    const p = await thread(req);
     res.json({
       closes: closes(p),
-      items: db
-        .prepare('SELECT id,body,created FROM replies WHERE pin=? ORDER BY id DESC')
-        .all(p.id),
+      items: await db.rows(
+        'SELECT id,body,created FROM replies WHERE pin=? ORDER BY id DESC',
+        p.id,
+      ),
     });
   });
-  app.post('/api/thread/:id', (req, res) => {
-    const p = thread(req);
+  app.post('/api/thread/:id', async (req, res) => {
+    const p = await thread(req);
     requireInput(closes(p) > Date.now() / 1000, 'Conversation closed.');
     const body = req.body.text;
     requireInput(
@@ -230,17 +227,20 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
       'Write a reply of 1–280 characters.',
     );
     const created = Math.floor(Date.now() / 1000);
-    const row = db
-      .prepare('INSERT INTO replies(pin,body,created) VALUES(?,?,?)')
-      .run(p.id, body.trim(), created);
-    res.json({ id: row.lastInsertRowid, created, body: body.trim() });
+    const row = await db.one(
+      'INSERT INTO replies(pin,body,created) VALUES(?,?,?) RETURNING id',
+      p.id,
+      body.trim(),
+      created,
+    );
+    res.json({ id: row.id, created, body: body.trim() });
   });
-  app.get('/api/posts', (req, res) => {
-    const rows = all(),
+  app.get('/api/posts', async (req, res) => {
+    const rows = await all(),
       votes = new Map();
     if (
       req.query.pin === example.id &&
-      !db.prepare('SELECT id FROM posts WHERE id=?').get(example.id)
+      !(await db.one('SELECT id FROM posts WHERE id=?', example.id))
     )
       rows.push(example);
     for (const v of rows)
@@ -256,7 +256,7 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
         )
         .map((p) => ({
           ...p,
-          replyCount: count.get(p.id).n,
+          replyCount: p.replyCount || 0,
           votes: [...votes.values()]
             .filter((v) => v.parent === p.id)
             .map(({ category, author, tx, id }) => ({ category, author, tx, id })),
@@ -264,10 +264,10 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
     );
   });
   app.get('/api/check/:id', async (req, res) => {
-    const p = find(req.params.id) || (req.params.id === example.id ? example : null);
+    const p = (await find(req.params.id)) || (req.params.id === example.id ? example : null);
     requireInput(p, 'This index has no matching post.');
     const g = await chain.read(p.id);
-    if (g.hidden) db.prepare("UPDATE posts SET state='hidden' WHERE id=?").run(p.id);
+    if (g.hidden) await db.rows("UPDATE posts SET state='hidden' WHERE id=?", p.id);
     res.json({ ...g, matches: verify(p, g), contract: chain.registry.contractId() });
   });
   app.use('/api', (err, req, res, _next) => {
@@ -279,7 +279,8 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite')) {
           : 'Testnet unavailable. Check wallet funding, connection and posting cooldown.',
     });
   });
-  app.use(express.static(path.join(__dirname, '../../Frontend/out'), { extensions: ['html'] }));
+  if (!connectionString)
+    app.use(express.static(path.join(__dirname, '../../Frontend/out'), { extensions: ['html'] }));
   return app;
 }
 if (require.main === module)

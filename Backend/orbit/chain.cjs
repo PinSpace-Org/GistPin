@@ -8,7 +8,7 @@ const {
   nativeToScVal: sc,
   scValToNative: native,
   xdr,
-} = require('@stellar/stellar-sdk');
+} = require('./sdk.cjs');
 const { createHash } = require('node:crypto');
 
 const networkPassphrase = Networks.TESTNET;
@@ -52,7 +52,7 @@ async function prepare(pin, signer) {
 }
 async function read(id) {
   // A read simulation needs a valid source but never consumes its sequence.
-  const { Account } = require('@stellar/stellar-sdk');
+  const { Account } = require('./sdk.cjs');
   const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), '0'), {
     networkPassphrase,
     fee: '10000',

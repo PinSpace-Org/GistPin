@@ -3,7 +3,12 @@ const { makeApp } = require('./index.cjs');
 const { server, networkPassphrase } = require('./chain.cjs');
 const { Keypair, TransactionBuilder } = require('@stellar/stellar-sdk');
 const assert = require('node:assert/strict');
-const api = require('supertest')(makeApp(':memory:'));
+const target = process.env.GISTPIN_TEST_URL;
+if (target && !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(target))
+  throw Error('Expected a Vercel HTTPS test URL');
+const api = require('supertest')(
+  target || makeApp(':memory:', process.env.GISTPIN_TEST_DATABASE_URL),
+);
 async function publish(body, wallet) {
   const post = async (data) => {
     const r = await api.post('/api/posts').send(data);
@@ -38,6 +43,18 @@ async function publish(body, wallet) {
   const p = await publish(data);
   const check = (await api.get('/api/check/' + p.id)).body;
   assert.equal(check.matches, true);
+  const reply = await api
+    .post('/api/thread/' + p.id)
+    .send({ text: 'Demo reply · verifying this thread.' })
+    .expect(200);
+  const thread = await api.get('/api/thread/' + p.id).expect(200);
+  assert.ok(thread.body.items.some((r) => r.id === reply.body.id));
+  const history = await api
+    .post('/api/timeline')
+    .send({ ids: [p.id] })
+    .expect(200);
+  assert.equal(history.body[0].replyCount, 1);
+  console.log('PASS conversation and timeline', p.id);
   const vote = await publish({ parent: p.id, category: 'Confirm' }, wallet);
   assert.equal(vote.author, wallet.publicKey());
   const signed = await publish({ ...data, lon: 3.408 }, wallet);

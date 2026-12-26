@@ -1,0 +1,9 @@
+{
+  "framework": null,
+  "installCommand": "npm ci --prefix Backend && npm ci --prefix Frontend",
+  "buildCommand": "npm run build:demo && node Backend/orbit/bundle.cjs",
+  "outputDirectory": "Frontend/out",
+  "cleanUrls": true,
+  "functions": { "api/index.js": { "maxDuration": 60 } },
+  "rewrites": [{ "source": "/api/:path*", "destination": "/api/index" }]
+}

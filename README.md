@@ -2,6 +2,14 @@
 
 GistPin is a neighborhood map for commuters and residents. A forwarded message can outlive a bus diversion or lose a crucial word. Open a pin, check when its report expires and compare the wording against a public Stellar Testnet record. A match shows that the text corresponds to the recorded digest. It does not establish truth or physical presence.
 
+## Hosted Testnet demo
+
+[Open GistPin](https://gistpin.vercel.app) · [Map](https://gistpin.vercel.app/map) · [Sample receipt](https://gistpin.vercel.app/map?pin=7)
+
+Vercel serves the static frontend and routes /api requests to api/index.js. Set DATABASE_URL only in the server environment, using a dedicated PostgreSQL database. The first request creates tables for posts, replies, short-lived wallet drafts and request limits. The local SQLite database is excluded from deployment. The two indexes are separate, so local guest posts and browser history do not transfer to the public site.
+
+The hosted app is a hackathon demo. Use only disposable Testnet accounts and public example locations. On a fresh deployment check /api/posts and /api/check/7 before running the opt-in integration test. Set GISTPIN_TEST_URL to the deployed HTTPS vercel.app origin to run the test against the shared index. This writes public synthetic posts and replies.
+
 ## How to run
 
 Use Node 22.19.0 and npm. The demo uses built-in SQLite, which can emit an experimental warning. Install the two locked dependency trees once from the repository root.
@@ -70,7 +78,7 @@ node --test Backend/orbit/*.test.cjs
 node Backend/scripts/check-testnet.cjs
 ```
 
-For an opt-in live integration test run `node Backend/orbit/live.cjs`. It creates faucet-funded disposable Testnet accounts, two synthetic pins, a confirmation, a dispute and a 0.1 test-XLM payment. It does not access a personal wallet. Extension approval itself still needs a human test. A failed faucet or RPC call can prevent posting. Keep this server local until production authentication, durable indexing, abuse controls and a deployment review are complete.
+For an opt-in live integration test run `node Backend/orbit/live.cjs`. It creates faucet-funded disposable Testnet accounts, two synthetic pins, a confirmation, a dispute and a 0.1 test-XLM payment. It does not access a personal wallet. Extension approval itself still needs a human test. A failed faucet or RPC call can prevent posting. The local server uses SQLite and binds to loopback. Before wider use, review authentication, abuse controls and dependency updates.
 
 The original NestJS/PostGIS/IPFS API is separate from the demo. Its new posts use a seven-character cell center and omit precise coordinates from IPFS. Its Rust report_gist expects two arguments while the August deployment accepts one. That operation is excluded here. Rust and Docker integration checks were not run. Existing metadata and prior posts are unchanged.
 
