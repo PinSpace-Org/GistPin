@@ -46,7 +46,7 @@ export function Lifecycle({
         const status = await api<{ pending?: boolean; failed?: boolean; unknown?: boolean }>(
           'status/' + result.tx,
         );
-        if (status.failed) throw Error('Testnet rejected this update.');
+        if (status.failed) throw Error('Stellar did not record this update. Please try again.');
         if (status.unknown) throw Error('Check the transaction before retrying.');
         if (!status.pending) {
           await onChange();
@@ -62,6 +62,8 @@ export function Lifecycle({
       setBusy(false);
     }
   }
+  const open = canEdit && !pin.resolved && pin.expires > Date.now() / 1000;
+  if (!open && !pin.resolved && !pin.history?.length && !error) return null;
   return (
     <section className="lifecycle">
       {pin.resolved && (
@@ -72,7 +74,8 @@ export function Lifecycle({
           <summary>Revision history · {pin.history.length}</summary>
           {pin.history.map((h) => (
             <p key={h.id}>
-              {h.action} · {h.text}{' '}
+              {h.action === 'correct' ? 'Correction' : h.action === 'edit' ? 'Edit' : 'Original'} ·{' '}
+              {h.text}{' '}
               <a href={explorer(h.tx)} target="_blank" rel="noreferrer">
                 Testnet receipt ↗
               </a>
@@ -80,7 +83,7 @@ export function Lifecycle({
           ))}
         </details>
       )}
-      {canEdit && !pin.resolved && pin.expires > Date.now() / 1000 && (
+      {open && (
         <>
           <div className="actions">
             {(['edit', 'correct', 'resolve'] as const).map((k) => (

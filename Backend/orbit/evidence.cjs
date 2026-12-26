@@ -1,6 +1,8 @@
 // Read-only. Original records were deliberately short-lived.
 const { read, digest, server, receipt } = require('./chain.cjs');
 const assert = require('node:assert/strict');
+const { versions } = require('./lifecycle.cjs');
+const demo = require('./demo-receipt.json');
 const { GeoService } = require('../dist/geo/geo.service');
 const geo = new GeoService();
 const checks = [
@@ -55,6 +57,18 @@ const checks = [
       'content matches',
       result ? 'transaction matched' : 'transaction outside RPC history',
       g.expires < Date.now() / 1000 ? 'expired' : 'active',
+    );
+  }
+  for (const v of versions(demo)) {
+    const g = await read(v.id);
+    assert.equal(g.hash, digest(v));
+    assert.equal(g.cell, demo.cell);
+    const result = await receipt(v.tx);
+    if (result) assert.equal(result, v.id);
+    console.log(
+      v.id,
+      v.action === 'correct' ? 'Correction of ' + demo.id : 'Demo pin',
+      'content matches',
     );
   }
   const tip = await server.getTransaction(

@@ -1,5 +1,6 @@
 'use client';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Lifecycle } from './Lifecycle';
 import { Conversation, Timeline, Inbox, remember } from './Conversation';
 import { isQuestion } from './data';
@@ -195,6 +196,7 @@ export default function Map() {
   const [postError, setPostError] = useState('');
   const [notice, setNotice] = useState('');
   const [offline, setOffline] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState('');
   const [timeline, setTimeline] = useState(false);
   const [inbox, setInbox] = useState(false);
@@ -314,9 +316,12 @@ export default function Map() {
     setFilter('All');
     map.current?.setView(point, zoom, { animate: false });
   }, []);
-  const locate = useCallback(() => {
-    if (!navigator.geolocation)
+  const [fallback, setFallback] = useState(false);
+  const locate = useCallback((arriving = false) => {
+    if (!navigator.geolocation) {
+      setFallback(arriving);
       return setGeoError('Location isn’t available here. Choose an area or pan the map.');
+    }
     const token = ++request.current;
     setLocationBusy(true);
     setConsent('');
@@ -342,6 +347,7 @@ export default function Map() {
       (err) => {
         if (token !== request.current) return;
         setLocationBusy(false);
+        setFallback(arriving);
         setGeoError(
           err.code === 3
             ? 'Location timed out. Allow location in your browser and retry.'
@@ -354,7 +360,7 @@ export default function Map() {
     );
   }, [jump]);
   useEffect(() => {
-    if (!new URLSearchParams(location.search).has('pin')) locate();
+    if (!new URLSearchParams(location.search).has('pin')) locate(true);
     const cancel = () => {
       request.current++;
     };
@@ -362,6 +368,17 @@ export default function Map() {
       cancel();
     };
   }, [locate]);
+  // Without a location, start where there is something to read instead of an empty world map.
+  useEffect(() => {
+    if (!fallback || !loaded) return;
+    setFallback(false);
+    const [latest] = pins;
+    if (latest) jump([latest.lat, latest.lon], 'Map area');
+    else {
+      jump(places.Lagos, 'Lagos');
+      setExamples(true);
+    }
+  }, [fallback, loaded, pins, jump]);
   function open(p: Pin) {
     setPopup(false);
     setHover('');
@@ -383,6 +400,7 @@ export default function Map() {
         'posts?pin=' + encodeURIComponent(new URLSearchParams(location.search).get('pin') || ''),
       );
       setPins(rows);
+      setLoaded(true);
       setOffline(false);
       if (!initialized.current) {
         initialized.current = true;
@@ -487,7 +505,7 @@ export default function Map() {
         }
         setNotice(
           result.failed
-            ? 'Stellar rejected the transaction.'
+            ? 'Stellar did not record this pin. Nothing was published. Please try again.'
             : 'Receipt unavailable. Check Stellar Explorer before retrying.',
         );
         return;
@@ -613,6 +631,20 @@ export default function Map() {
       setNotice(message);
     } finally {
       setBusy('');
+    }
+  }
+  // Send the wording with its link, so whoever receives it can check for a newer version.
+  async function share(p: Pin) {
+    const message = p.text + '\n' + location.origin + '/map?pin=' + p.id;
+    try {
+      if (navigator.share) await navigator.share({ text: message });
+      else {
+        await navigator.clipboard.writeText(message);
+        setNotice('Copied the wording and pin link.');
+      }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError'))
+        setNotice('Sharing is unavailable. Copy the address from your browser.');
     }
   }
   function toggleExamples() {
@@ -885,7 +917,7 @@ export default function Map() {
                   </p>
                 )}
                 {placement === 'device' && (
-                  <button className="link" disabled={locationBusy} onClick={locate}>
+                  <button className="link" disabled={locationBusy} onClick={() => locate()}>
                     Refresh location
                   </button>
                 )}
@@ -987,7 +1019,7 @@ export default function Map() {
                     })}
                   </div>
                   <Lifecycle pin={live} wallet={wallet} onChange={reload} />
-                  {!receipt?.hidden && live.id !== '7' && (
+                  {!receipt?.hidden && !live.bundled && (
                     <Conversation key={live.id} pin={live} now={now} onChange={reload} />
                   )}
                   <section
@@ -1047,7 +1079,7 @@ export default function Map() {
                       {compare}
                     </details>
                   </section>
-                  {!isQuestion(live) && (
+                  {!isQuestion(live) && !live.bundled && (
                     <>
                       <h3>Community check</h3>
                       <p className="muted">
@@ -1099,15 +1131,10 @@ export default function Map() {
                   )}
                   <button
                     className="primary full"
-                    onClick={() =>
-                      navigator.clipboard
-                        .writeText(location.origin + '/map?pin=' + live.id)
-                        .then(() => setNotice('Copied. The recipient needs access to this index.'))
-                        .catch(() => setNotice('Clipboard unavailable.'))
-                    }
+                    onClick={() => share(live)}
                   >
                     <Share2 size={16} />
-                    Copy pin link
+                    Share this pin
                   </button>
                 </>
               )}
@@ -1147,7 +1174,7 @@ export default function Map() {
                         : 'Showing posts near the map center.')}
                 </p>
                 {geoError && (
-                  <button className="link" onClick={locate}>
+                  <button className="link" onClick={() => locate()}>
                     <LocateFixed size={16} />
                     Retry location
                   </button>
@@ -1184,12 +1211,10 @@ export default function Map() {
                     </button>
                   ))}
                 </div>
-                {examples && (
-                  <button className="proof" onClick={() => location.assign('/map?pin=7')}>
-                    <ShieldCheck size={18} />
-                    Check a real Testnet receipt <ArrowUpRight size={16} />
-                  </button>
-                )}
+                <Link className="proof" href="/check">
+                  <ShieldCheck size={18} />
+                  Check a forwarded message <ArrowUpRight size={16} />
+                </Link>
                 <div className="feedTitle">
                   <strong>
                     {examples ? 'Sample pins' : 'Active pins'} · {visible.length}
@@ -1403,7 +1428,7 @@ export default function Map() {
                 {live.sample ? 'Sample' : duration(expires)}
               </strong>
               <p>{live.text}</p>
-              {!live.sample && live.id !== '7' && (
+              {!live.sample && !live.bundled && (
                 <button
                   className="link"
                   onClick={() => {
@@ -1421,7 +1446,7 @@ export default function Map() {
             </div>
           )}
           {geoError && (
-            <button className="geoError" onClick={locate}>
+            <button className="geoError" onClick={() => locate()}>
               {geoError} <RefreshCw size={16} />
             </button>
           )}
@@ -1474,7 +1499,7 @@ export default function Map() {
             </button>
           )}
           <div className="controls">
-            <button aria-label="Use my area" onClick={locate}>
+            <button aria-label="Use my area" onClick={() => locate()}>
               {locationBusy ? <LoaderCircle className="spin" /> : <LocateFixed />}
             </button>
             <button aria-label="Zoom in" onClick={() => map.current?.zoomIn()}>

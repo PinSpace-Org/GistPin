@@ -15,6 +15,7 @@ function store(file, connectionString) {
     CREATE INDEX IF NOT EXISTS replies_thread ON replies(pin,id);
     CREATE TABLE IF NOT EXISTS request_limits (bucket TEXT PRIMARY KEY, deadline BIGINT NOT NULL, hits INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS submissions (tx TEXT PRIMARY KEY, request_id TEXT UNIQUE, credential TEXT, predecessor TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS retries (tx TEXT PRIMARY KEY, next TEXT, attempt INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS flags (pin TEXT PRIMARY KEY, reason TEXT NOT NULL, state TEXT NOT NULL, created BIGINT NOT NULL);
     CREATE TABLE IF NOT EXISTS gratuities (tx TEXT PRIMARY KEY, pin TEXT NOT NULL, created BIGINT NOT NULL, confirmed INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS studies (id TEXT PRIMARY KEY, choice TEXT, elapsed INTEGER, confidence INTEGER, note TEXT);

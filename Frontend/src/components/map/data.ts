@@ -30,6 +30,7 @@ export interface Pin {
   tx: string;
   hash: string;
   sample?: string;
+  bundled?: boolean;
   votes: { category: string; author: string; tx: string; id: string }[];
 }
 export interface Check {

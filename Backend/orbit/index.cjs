@@ -6,8 +6,13 @@ const { randomUUID } = require('node:crypto');
 const express = require('express');
 const path = require('node:path');
 const chain = require('./chain.cjs');
-const example = require('./browser-receipt.json');
+// Real Testnet records shipped with the repository, so every fresh install has something to check.
+const examples = [require('./browser-receipt.json'), require('./demo-receipt.json')].map((p) => ({
+  ...p,
+  bundled: true,
+}));
 const geo = new GeoService();
+const MAX_ATTEMPTS = 5;
 const topics = ['Transit', 'Safety', 'Events', 'Food', 'Community'];
 function requireInput(ok, message = 'Check the report details.') {
   if (!ok) throw Object.assign(Error(message), { status: 400 });
@@ -92,6 +97,7 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
     );
   };
   const find = async (id) => (await all()).find((p) => p.id === id && !p.parent);
+  const example = (id) => examples.find((p) => p.id === id);
   if (connectionString && process.env.VERCEL) app.set('trust proxy', 1);
   let queue = Promise.resolve();
   app.use(express.json({ limit: '24kb' }));
@@ -113,6 +119,10 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
     const row = await db.one('SELECT * FROM posts WHERE tx=?', tx);
     requireInput(row, 'Unknown transaction.');
     const pin = JSON.parse(row.payload);
+    const retry = await db.one('SELECT next FROM retries WHERE tx=?', tx);
+    if (retry?.next) return settle(retry.next);
+    if (retry)
+      return Date.now() - row.submitted > 240000 ? { tx, failed: true } : { tx, pending: true };
     if (row.state === 'ok') return pin.root ? (await find(pin.root)) || { tx, failed: true } : pin;
     if (row.state !== 'pending') return { tx, failed: true };
     let id;
@@ -120,14 +130,14 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
       id = await chain.receipt(tx);
     } catch (err) {
       if (err.message === 'Transaction failed') {
-        await db.rows("UPDATE posts SET state='failed' WHERE tx=?", tx);
-        await db.rows('UPDATE submissions SET predecessor=NULL WHERE tx=?', tx);
-        return { tx, failed: true };
+        chain.release(tx);
+        return pin.author ? fail(tx) : resend(tx, pin);
       }
       throw err;
     }
     if (!id && Date.now() - row.submitted > 240000) return { tx, unknown: true };
     if (!id) return { tx, pending: true };
+    chain.release(tx);
     const g = await chain.read(id);
     requireInput(verify({ ...pin, id }, g), 'Registry mismatch. Report withheld.');
     const result = { ...pin, ...g, tx, ...geo.decode(pin.cell) };
@@ -138,6 +148,56 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
       tx,
     );
     return pin.root ? (await find(pin.root)) || { tx, failed: true } : result;
+  }
+  async function fail(tx) {
+    await db.rows("UPDATE posts SET state='failed' WHERE tx=?", tx);
+    await db.rows('UPDATE submissions SET predecessor=NULL WHERE tx=?', tx);
+    return { tx, failed: true };
+  }
+  // The registry numbers pins in sequence, so when several posts share a ledger only the first
+  // keeps the storage footprint it simulated. Guests are signed here, so rebuild and send again.
+  async function resend(tx, pin) {
+    const last = await db.one('SELECT attempt FROM retries WHERE next=?', tx);
+    const attempt = (last?.attempt || 1) + 1;
+    if (attempt > MAX_ATTEMPTS) return fail(tx);
+    const claimed = await db.one(
+      'INSERT INTO retries(tx,attempt) VALUES(?,?) ON CONFLICT DO NOTHING RETURNING tx',
+      tx,
+      attempt,
+    );
+    if (!claimed) return { tx, pending: true };
+    try {
+      const again = await chain.prepare(pin, null);
+      const hash = again.hash().toString('hex');
+      await db.rows(
+        "INSERT INTO posts VALUES(?,NULL,?,?,'pending')",
+        hash,
+        JSON.stringify(pin),
+        Date.now(),
+      );
+      await db.rows('UPDATE submissions SET tx=? WHERE tx=?', hash, tx);
+      await db.rows("UPDATE posts SET state='failed' WHERE tx=?", tx);
+      await db.rows('UPDATE retries SET next=? WHERE tx=?', hash, tx);
+      return send(again, hash);
+    } catch (err) {
+      console.warn('Resend failed. ' + err.message.slice(0, 160));
+      await db.rows('DELETE FROM retries WHERE tx=? AND next IS NULL', tx);
+      return fail(tx);
+    }
+  }
+  async function send(tx, hash) {
+    let sent;
+    try {
+      sent = await chain.server.sendTransaction(tx);
+    } catch {
+      return { tx: hash, pending: true };
+    }
+    if (!['PENDING', 'DUPLICATE'].includes(sent.status)) {
+      chain.release(hash);
+      await fail(hash);
+      throw Error('Submission rejected');
+    }
+    return { tx: hash, pending: true };
   }
   async function submit(pin, tx, requestId, credential) {
     const hash = tx.hash().toString('hex');
@@ -160,18 +220,7 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
       if (prior) return { tx: prior.tx, pending: true };
       requireInput(false, 'An update already exists. Refresh or recover the previous transaction.');
     }
-    let sent;
-    try {
-      sent = await chain.server.sendTransaction(tx);
-    } catch {
-      return { tx: hash, pending: true };
-    }
-    if (!['PENDING', 'DUPLICATE'].includes(sent.status)) {
-      await db.rows("UPDATE posts SET state='failed' WHERE tx=?", hash);
-      await db.rows('UPDATE submissions SET predecessor=NULL WHERE tx=?', hash);
-      throw Error('Submission rejected');
-    }
-    return { tx: hash, pending: true };
+    return send(tx, hash);
   }
   app.post('/api/posts', async (req, res) => {
     const job = queue.then(async () => {
@@ -252,6 +301,7 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
     const prior = await db.one('SELECT tx FROM submissions WHERE request_id=?', req.params.id);
     res.json(prior || { missing: true });
   });
+  require('./lookup.cjs')(app, all, examples, requireInput);
   require('./community.cjs')(app, db, all, find, requireInput);
   // Guest history is referenced by IDs saved on the posting browser. No guest directory.
   app.post('/api/timeline', async (req, res) => {
@@ -305,11 +355,9 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
   app.get('/api/posts', async (req, res) => {
     const rows = await all(),
       votes = new Map();
-    if (
-      req.query.pin === example.id &&
-      !(await db.one('SELECT id FROM posts WHERE id=?', example.id))
-    )
-      rows.push(example);
+    const bundled = example(req.query.pin);
+    if (bundled && !(await db.one('SELECT id FROM posts WHERE id=?', bundled.id)))
+      rows.push(bundled);
     for (const v of rows)
       if (v.parent && v.expires > Date.now() / 1000 && !v.hidden) {
         const key = v.parent + ':' + v.author;
@@ -333,7 +381,7 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
     );
   });
   app.get('/api/check/:id', async (req, res) => {
-    const p = (await find(req.params.id)) || (req.params.id === example.id ? example : null);
+    const p = (await find(req.params.id)) || example(req.params.id);
     requireInput(p, 'This index has no matching post.');
     const g = await chain.read(p.receiptId || p.id);
     if (g.hidden) await db.rows("UPDATE posts SET state='hidden' WHERE id=?", p.id);
