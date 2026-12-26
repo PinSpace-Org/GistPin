@@ -4,6 +4,18 @@
   background: #f8f6ee;
   overflow: hidden;
 }
+.page > main {
+  display: block;
+  position: static;
+  min-height: auto;
+  padding: 0;
+  background: transparent;
+}
+.page h1,
+.page h2 {
+  white-space: normal;
+  overflow-wrap: normal;
+}
 .page header,
 .page footer {
   max-width: 1320px;
@@ -92,9 +104,9 @@
   align-items: center;
 }
 .scene img {
-  width: 115%;
+  width: 100%;
   height: auto;
-  max-width: none;
+  max-width: 100%;
   filter: drop-shadow(0 12px 22px #173a321c);
 }
 .scene span {
@@ -183,8 +195,7 @@
     max-height: 500px;
   }
   .scene img {
-    width: 105%;
-    margin-left: -3%;
+    width: 100%;
   }
   .beat {
     grid-template-columns: 1fr;
@@ -211,11 +222,10 @@
     padding: 9px;
   }
   .scene {
-    height: 310px;
+    height: auto;
   }
   .scene img {
-    width: 125%;
-    margin-left: -13%;
+    width: 100%;
   }
   .scene span {
     font-size: 10px;
