@@ -8,6 +8,7 @@ const {
   nativeToScVal: sc,
   scValToNative: native,
   xdr,
+  SorobanDataBuilder,
 } = require('./sdk.cjs');
 const { createHash } = require('node:crypto');
 
@@ -27,17 +28,73 @@ const digest = ({ cell, category, text, kind, root, previous, action }) =>
       ),
     )
     .digest('hex');
-let guest;
+// Each guest signer has one transaction in flight, so two guests never share a sequence number.
+const IN_FLIGHT = 180000;
+const guests = [];
 async function account() {
+  let guest = guests.find((g) => g.busyUntil < Date.now());
   if (!guest) {
-    const pair = Keypair.random();
-    await server.fundAddress(pair.publicKey());
-    guest = pair;
+    guest = { pair: Keypair.random(), busyUntil: Infinity, tx: null };
+    await server.fundAddress(guest.pair.publicKey());
+    guests.push(guest);
   }
+  guest.busyUntil = Date.now() + IN_FLIGHT;
   return guest;
 }
+// A settled transaction frees its signer for the next guest.
+function release(tx) {
+  const guest = guests.find((g) => g.tx === tx);
+  if (guest) guest.busyUntil = 0;
+}
+// The registry numbers pins in sequence and a transaction may only touch storage it declared.
+// If another post lands first, the simulated Gist(n) is taken and the call traps. Declaring the
+// next few slots as well lets posts that share a ledger all succeed.
+const SPARE_SLOTS = 10;
+const SPARE_BYTES = SPARE_SLOTS * 400;
+const SPARE_INSTRUCTIONS = 5000000;
+const SPARE_FEE = 500000n;
+function reserveSlots(tx) {
+  const data = new SorobanDataBuilder(tx.toEnvelope().v1().tx().ext().sorobanData());
+  const slots = data.getReadWrite();
+  const slot = slots.find(
+    (k) =>
+      k.switch().name === 'contractData' &&
+      k.contractData().key().switch().name === 'scvVec' &&
+      native(k.contractData().key())[0] === 'Gist',
+  );
+  if (!slot) return tx;
+  const entry = slot.contractData();
+  const next = native(entry.key())[1];
+  const spares = Array.from({ length: SPARE_SLOTS }, (_, i) =>
+    xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({
+        contract: entry.contract(),
+        key: xdr.ScVal.scvVec([entry.key().vec()[0], u64(next + BigInt(i + 1))]),
+        durability: entry.durability(),
+      }),
+    ),
+  );
+  const built = data.build();
+  const resources = built.resources();
+  data
+    .setReadWrite([...slots, ...spares])
+    // A slot filled by an earlier post still counts toward this transaction's limits, and the
+    // cell index grows with it. Budget for every spare slot being taken.
+    .setResources(
+      resources.instructions() + SPARE_INSTRUCTIONS,
+      resources.diskReadBytes() + SPARE_BYTES,
+      resources.writeBytes() + SPARE_BYTES,
+    )
+    .setResourceFee(built.resourceFee().toBigInt() + SPARE_FEE);
+  return TransactionBuilder.cloneFrom(tx, {
+    fee: String(BigInt(tx.fee) + SPARE_FEE),
+    networkPassphrase,
+    sorobanData: data.build(),
+  }).build();
+}
 async function prepare(pin, signer) {
-  const owner = signer || (await account());
+  const guest = signer ? null : await account();
+  const owner = signer || guest.pair;
   const source = await server.getAccount(owner.publicKey());
   const op = registry.call(
     'post_gist',
@@ -50,8 +107,23 @@ async function prepare(pin, signer) {
     .addOperation(op)
     .setTimeout(180)
     .build();
-  const ready = await server.prepareTransaction(tx);
-  if (!signer) ready.sign(owner);
+  let ready;
+  try {
+    ready = reserveSlots(await server.prepareTransaction(tx));
+  } catch (err) {
+    if (guest) guest.busyUntil = 0;
+    // GistError::CooldownActive in contracts/src/lib.rs.
+    if (/Error\(Contract, #3\)/.test(err.message))
+      throw Object.assign(
+        Error('This wallet posted here less than a minute ago. Wait a moment and try again.'),
+        { status: 400 },
+      );
+    throw err;
+  }
+  if (guest) {
+    ready.sign(owner);
+    guest.tx = ready.hash().toString('hex');
+  }
   return ready;
 }
 async function read(id) {
@@ -87,4 +159,14 @@ async function receipt(hash) {
   if (!id) throw Error('No gist ID');
   return String(id);
 }
-module.exports = { server, registry, prepare, read, digest, receipt, networkPassphrase };
+module.exports = {
+  reserveSlots,
+  server,
+  registry,
+  prepare,
+  release,
+  read,
+  digest,
+  receipt,
+  networkPassphrase,
+};

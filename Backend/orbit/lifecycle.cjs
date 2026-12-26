@@ -57,6 +57,7 @@ function collect(rows) {
         ...current,
         id: p.id,
         receiptId: current.id,
+        originalKind: p.kind,
         originalCreated: p.created,
         originalExpires: p.expires,
         replyCount: p.replyCount,
@@ -65,4 +66,18 @@ function collect(rows) {
       };
     });
 }
-module.exports = { owner, revision, collect };
+// Rebuild every published wording of a collected pin, oldest first, ready to be digested.
+function versions(pin) {
+  const { category, cell, kind } = pin;
+  const history = (pin.history || []).map((h, i) => ({
+    ...h,
+    category,
+    cell,
+    ...(i
+      ? { kind, root: pin.id, previous: pin.history[i - 1].hash }
+      : // Legacy pins had no kind. Their revisions infer one, so only claim it when it was signed.
+        { kind: pin.originalKind }),
+  }));
+  return [...history, { ...pin, id: pin.receiptId || pin.id }];
+}
+module.exports = { owner, revision, collect, versions };

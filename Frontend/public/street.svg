@@ -13,7 +13,7 @@
 <path fill="url(#road)" d="M0 507h1000v113H0z"/>
 <path stroke="#f5e7be" stroke-width="5" stroke-dasharray="42 31" d="M0 574h1000"/>
 <g fill="#fff6e7"><path d="M690 513h19l-13 55h-27zM728 513h19l-4 55h-27zM766 513h19l5 55h-27zM804 513h19l15 55h-27z"/></g>
-<g transform="translate(492 426)"><circle cy="-43" r="16" fill="#aa6c49"/><path d="M-18-25h36l13 66H-31Z" fill="#bd450d"/><path d="M-10 38h10l-8 58h-12zM9 38h10l10 58H18z" fill="#253b36"/><path d="M-16-13l-20 45M17-13l20 45" stroke="#aa6c49" stroke-width="9" stroke-linecap="round"/></g>
+<g transform="translate(612 426)"><circle cy="-43" r="16" fill="#aa6c49"/><path d="M-18-25h36l13 66H-31Z" fill="#bd450d"/><path d="M-10 38h10l-8 58h-12zM9 38h10l10 58H18z" fill="#253b36"/><path d="M-16-13l-20 45M17-13l20 45" stroke="#aa6c49" stroke-width="9" stroke-linecap="round"/></g>
 <g transform="translate(731 441)"><circle cy="-31" r="13" fill="#8a593f"/><path d="M-14-17h29l13 46h-55z" fill="#1c705e"/><path d="M-6 25v55M10 25l13 55" stroke="#243934" stroke-width="10"/></g>
 <g transform="translate(34 423)"><rect x="0" y="5" width="145" height="69" rx="12" fill="#f3b870"/><rect x="16" y="19" width="55" height="25" fill="#b6d6ce"/><rect x="80" y="19" width="48" height="25" fill="#b6d6ce"/><circle cx="34" cy="74" r="11" fill="#213f3a"/><circle cx="112" cy="74" r="11" fill="#213f3a"/></g>
 </svg>

@@ -34,6 +34,9 @@ export default function Home() {
             <Link className={styles.cta} href="/map">
               Explore nearby <ArrowRight size={20} />
             </Link>
+            <Link className={styles.second} href="/check">
+              Check a forwarded message
+            </Link>
             <small>Browse freely. Share a pin as a guest or with a Stellar wallet.</small>
           </div>
           <div className={styles.scene}>
@@ -78,7 +81,7 @@ export default function Home() {
             </h2>
             <p>
               Compare the wording of a forwarded alert with its Stellar Testnet receipt. See
-              corrections and resolutions as they happen.
+              corrections and resolutions as they happen. <Link href="/check">Try it</Link>
             </p>
           </div>
         </section>
@@ -94,7 +97,7 @@ export default function Home() {
             <Link className={styles.cta} href="/map">
               Open the map <ArrowRight size={18} />
             </Link>
-            <Link href="/map?pin=20">
+            <Link href="/map?pin=43">
               See a real Testnet pin <ArrowUpRight size={17} />
             </Link>
           </div>

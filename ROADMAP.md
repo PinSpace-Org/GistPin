@@ -63,6 +63,8 @@ Remaining items:
 
 ## 🌊 Wave 3 — Frontend (consume & interact)
 
+> **December 2026:** the Testnet demo in `Backend/orbit` and `Frontend` already covers live posting, wallet signing, tipping, reporting, expiry and polling. It uses its own small API. The unchecked items below track moving those features onto the NestJS backend.
+
 **Goal:** Turn the prototype UI into the real product — live data, wallet-based authorship, and interaction with everything the backend now serves.
 
 **Definition of done:** A user can post a gist that anchors on-chain and appears on another user's map, with optional signed authorship — no mock data anywhere.

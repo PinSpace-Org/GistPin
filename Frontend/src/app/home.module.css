@@ -263,3 +263,13 @@
     }
   }
 }
+.heroCopy .second {
+  margin-left: 20px;
+  color: #096757;
+}
+@media (max-width: 700px) {
+  .heroCopy .second {
+    margin: 18px 0 0;
+    display: flex;
+  }
+}
