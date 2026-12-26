@@ -1436,3 +1436,10 @@ button.outline:focus-visible {
   margin-top: 14px;
   font-weight: 700;
 }
+
+/* The feed already shows the location message when both panes are visible. */
+@media (min-width: 761px) {
+  .shell:not(.composing) .geoError {
+    display: none;
+  }
+}

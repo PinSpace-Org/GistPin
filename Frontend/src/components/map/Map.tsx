@@ -156,6 +156,7 @@ function marker(p: Pick<Pin, 'category' | 'id'>, dropping: boolean, active: bool
 }
 import { pushpin } from './pushpin';
 import { feed, revision } from './activity';
+import { findPosition, locationHelp, wasDenied } from './position';
 const seenKey = 'gistpin:seen:v1';
 function readSeen(): Record<string, string> {
   try {
@@ -302,34 +303,40 @@ export default function Map() {
   };
   const [geoError, setGeoError] = useState('');
   const request = useRef(0);
+  // Moving the map from code must not count as the visitor leaving the chosen place.
+  const jumping = useRef(false);
   const jump = useCallback((point: Point, name: string, zoom = 13) => {
     request.current++;
     setLocationBusy(false);
     setGeoError('');
     history.replaceState(null, '', location.pathname);
     setReference(null);
+    setNetworkArea(null);
     setPlace(name);
     setExamples(false);
     setCenter(point);
     select(null);
     setQuery('');
     setFilter('All');
+    jumping.current = true;
     map.current?.setView(point, zoom, { animate: false });
+    jumping.current = false;
   }, []);
   const [fallback, setFallback] = useState(false);
-  const locate = useCallback((arriving = false) => {
-    if (!navigator.geolocation) {
-      setFallback(arriving);
-      return setGeoError('Location isn’t available here. Choose an area or pan the map.');
-    }
-    const token = ++request.current;
-    setLocationBusy(true);
-    setConsent('');
-    setFix(null);
-    setGeoError('');
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (token !== request.current) return;
+  // The rough area from the visitor's network. Only for browsing, never for placing a pin.
+  const [networkArea, setNetworkArea] = useState<Point | null>(null);
+  const locate = useCallback(
+    async (purpose: 'arrive' | 'browse' | 'pin' = 'browse') => {
+      const token = ++request.current;
+      const stale = () => token !== request.current;
+      setLocationBusy(true);
+      setConsent('');
+      setFix(null);
+      setNetworkArea(null);
+      setGeoError('');
+      try {
+        const { coords } = await findPosition(navigator.geolocation, purpose === 'pin');
+        if (stale()) return;
         const point: Point = [coords.latitude, coords.longitude];
         setFix({ point, accuracy: Math.ceil(coords.accuracy) });
         const showSamples = new URLSearchParams(location.search).get('preview') === 'nearby';
@@ -343,24 +350,26 @@ export default function Map() {
           map.current?.setView(point, 16, { animate: false });
         }
         setMobileMap(true);
-      },
-      (err) => {
-        if (token !== request.current) return;
+      } catch (err) {
+        if (stale()) return;
+        if (purpose === 'browse' && !wasDenied(err)) {
+          const area = await api<{ lat?: number; lon?: number }>('area').catch(() => null);
+          if (stale()) return;
+          if (area?.lat !== undefined && area.lon !== undefined) {
+            jump([area.lat, area.lon], 'Near me', 11);
+            setNetworkArea([area.lat, area.lon]);
+            return;
+          }
+        }
         setLocationBusy(false);
-        setFallback(arriving);
-        setGeoError(
-          err.code === 3
-            ? 'Location timed out. Allow location in your browser and retry.'
-            : err.code === 1
-              ? 'Location blocked. Allow location for this site, then retry.'
-              : 'No location fix. Check device location services or choose an area.',
-        );
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
-    );
-  }, [jump]);
+        setFallback(purpose === 'arrive');
+        setGeoError(locationHelp(err, navigator.userAgent));
+      }
+    },
+    [jump],
+  );
   useEffect(() => {
-    if (!new URLSearchParams(location.search).has('pin')) locate(true);
+    if (!new URLSearchParams(location.search).has('pin')) locate('arrive');
     const cancel = () => {
       request.current++;
     };
@@ -881,7 +890,7 @@ export default function Map() {
                       onClick={() => {
                         setPlacement(mode);
                         setConsent('');
-                        if (mode === 'device') locate();
+                        if (mode === 'device') locate('pin');
                         if (mode === 'picked') {
                           setPicked(null);
                           setMobileMap(true);
@@ -917,7 +926,7 @@ export default function Map() {
                   </p>
                 )}
                 {placement === 'device' && (
-                  <button className="link" disabled={locationBusy} onClick={() => locate()}>
+                  <button className="link" disabled={locationBusy} onClick={() => locate('pin')}>
                     Refresh location
                   </button>
                 )}
@@ -1129,10 +1138,7 @@ export default function Map() {
                       )}
                     </section>
                   )}
-                  <button
-                    className="primary full"
-                    onClick={() => share(live)}
-                  >
+                  <button className="primary full" onClick={() => share(live)}>
                     <Share2 size={16} />
                     Share this pin
                   </button>
@@ -1171,7 +1177,9 @@ export default function Map() {
                           : reference
                             ? 'Sample pins around pin #' + reference.id
                             : 'Explore sample updates from Lagos.'
-                        : 'Showing posts near the map center.')}
+                        : networkArea
+                          ? 'Approximate area from your network. Move the map if it’s off.'
+                          : 'Showing posts near the map center.')}
                 </p>
                 {geoError && (
                   <button className="link" onClick={() => locate()}>
@@ -1291,14 +1299,17 @@ export default function Map() {
             <View
               onMove={(p) => {
                 setCenter(p);
+                if (jumping.current) return;
                 if (
                   (place === 'Choose area' && (map.current?.getZoom() || 0) >= 11) ||
                   (place === 'Near me' &&
                     fix &&
                     latLng(fix.point).distanceTo(p) > Math.max(fix.accuracy, 500)) ||
+                  (networkArea && latLng(networkArea).distanceTo(p) > 30000) ||
                   (places[place] && latLng(places[place]).distanceTo(p) > 30000)
                 ) {
                   setGeoError('');
+                  setNetworkArea(null);
                   setPlace('Map area');
                 }
               }}
@@ -1446,7 +1457,7 @@ export default function Map() {
             </div>
           )}
           {geoError && (
-            <button className="geoError" onClick={() => locate()}>
+            <button className="geoError" onClick={() => locate(compose ? 'pin' : 'browse')}>
               {geoError} <RefreshCw size={16} />
             </button>
           )}
@@ -1468,11 +1479,13 @@ export default function Map() {
                       : 'Lagos · sample data'
                   : live
                     ? 'Pin #' + live.id + ' · ' + live.cell
-                    : fix && place === 'Near me'
-                      ? 'Device accuracy ±' + fix.accuracy + ' m'
-                      : place === 'Choose area'
-                        ? 'Choose an area'
-                        : 'Testnet · ' + visible.length + ' nearby'}
+                    : networkArea
+                      ? 'Approximate area'
+                      : fix && place === 'Near me'
+                        ? 'Device accuracy ±' + fix.accuracy + ' m'
+                        : place === 'Choose area'
+                          ? 'Choose an area'
+                          : 'Testnet · ' + visible.length + ' nearby'}
           </div>
 
           {tilesFailed && <div className="tileError">Map tiles unavailable · feed still works</div>}
