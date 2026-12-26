@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Bookmark, History, MessageCircle, Send, ArrowLeft } from 'lucide-react';
+import { Bookmark, History, LoaderCircle, MessageCircle, Send, ArrowLeft } from 'lucide-react';
+import { Loading, Skeleton } from './Working';
 import { api, Pin, isQuestion, duration } from './data';
 
 const stamp = (seconds: number) =>
@@ -49,12 +50,16 @@ export function Conversation({
   const [saved, setSaved] = useState(() => ids('saved-pins').includes(pin.id));
   const [report, setReport] = useState('');
   const [reported, setReported] = useState(false);
+  const [reporting, setReporting] = useState(false);
   async function sendReport() {
+    setReporting(true);
     try {
       await api('report/' + pin.id, { reason: report });
       setReported(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Report unavailable.');
+    } finally {
+      setReporting(false);
     }
   }
   const question = isQuestion(pin);
@@ -124,7 +129,7 @@ export function Conversation({
           <div className="threadBar">
             <small>Public guest reply · off-chain</small>
             <button className="primary" disabled={pending || !body.trim()} onClick={send}>
-              <Send size={14} />
+              {pending ? <LoaderCircle className="spin" size={14} /> : <Send size={14} />}
               {pending ? 'Sending…' : question ? 'Answer' : 'Reply'}
             </button>
           </div>
@@ -132,7 +137,9 @@ export function Conversation({
         </>
       ) : thread ? (
         <small>Conversation closed · {stamp(thread.closes)}</small>
-      ) : null}
+      ) : error ? null : (
+        <Loading>Loading {question ? 'answers' : 'replies'}…</Loading>
+      )}
       {error && <p role="alert">{error}</p>}
       {!pin.sample && (
         <details>
@@ -154,8 +161,13 @@ export function Conversation({
               <option key={r}>{r}</option>
             ))}
           </select>
-          <button className="outline" disabled={!report || reported} onClick={sendReport}>
-            {reported ? 'Report received' : 'Send report'}
+          <button
+            className="outline"
+            disabled={!report || reported || reporting}
+            onClick={sendReport}
+          >
+            {reporting && <LoaderCircle className="spin" size={14} />}
+            {reporting ? 'Sending…' : reported ? 'Report received' : 'Send report'}
           </button>
         </details>
       )}
@@ -177,9 +189,10 @@ export function Inbox({
   wallet: string;
   open: (p: Pin) => void;
 }) {
-  const [items, setItems] = useState<
-    { key: string; pin: string; label: string; time: number; body: string; tx?: string }[]
-  >([]);
+  const [items, setItems] =
+    useState<
+      { key: string; pin: string; label: string; time: number; body: string; tx?: string }[]
+    >();
   const [pins, setPins] = useState<Pin[]>([]);
   const [error, setError] = useState('');
   const [seen, setSeen] = useState<string[]>(() => ids('gistpin:activity-seen'));
@@ -188,7 +201,7 @@ export function Inbox({
     async function load() {
       try {
         const [events, history] = await Promise.all([
-          api<typeof items>('activity', { ids: ids('my-pins'), wallet }),
+          api<NonNullable<typeof items>>('activity', { ids: ids('my-pins'), wallet }),
           api<Pin[]>('timeline', { ids: ids('my-pins'), wallet }),
         ]);
         if (active) {
@@ -226,8 +239,9 @@ export function Inbox({
         Refreshes every 15 seconds.
       </p>
       {error && <p role="alert">{error}</p>}
-      {!items.length && !error && <p className="muted">No activity yet.</p>}
-      {items.map((e) => (
+      {!items && !error && <Skeleton label="Loading activity" />}
+      {items && !items.length && !error && <p className="muted">No activity yet.</p>}
+      {items?.map((e) => (
         <button className="entry" key={e.key} onClick={() => view(e.pin, e.key)}>
           <small>
             {stamp(e.time)} {seen.includes(e.key) ? '' : '· New'}
@@ -307,7 +321,7 @@ export function Timeline({
       {error ? (
         <p>Timeline unavailable. Reopen to retry.</p>
       ) : !list ? (
-        <p>Loading…</p>
+        <Skeleton label="Loading your timeline" />
       ) : !list.length ? (
         <p className="muted">
           {saved

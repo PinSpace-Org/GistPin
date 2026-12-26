@@ -64,7 +64,6 @@ import {
 } from './data';
 
 type Point = [number, number];
-type Draft = { token: string; xdr: string; network: string; tx: string };
 const sets = Object.keys(topics) as Topic[];
 const time = () => Math.floor(Date.now() / 1000);
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Please try again.');
@@ -157,6 +156,17 @@ function marker(p: Pick<Pin, 'category' | 'id'>, dropping: boolean, active: bool
 import { pushpin } from './pushpin';
 import { feed, revision } from './activity';
 import { findPosition, locationHelp, wasDenied } from './position';
+import { Skeleton, Working } from './Working';
+import {
+  connectWallet,
+  fund,
+  publish,
+  sign,
+  startWork,
+  toStep,
+  type Step,
+  type Work,
+} from './wallet';
 const seenKey = 'gistpin:seen:v1';
 function readSeen(): Record<string, string> {
   try {
@@ -198,7 +208,11 @@ export default function Map() {
   const [notice, setNotice] = useState('');
   const [offline, setOffline] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState('');
+  const [work, setWork] = useState<Work | null>(null);
+  const busy = !!work;
+  const [connecting, setConnecting] = useState(false);
+  const [unfunded, setUnfunded] = useState('');
+  const [tilesLoading, setTilesLoading] = useState(false);
   const [timeline, setTimeline] = useState(false);
   const [inbox, setInbox] = useState(false);
   const [activityCount, setActivityCount] = useState(0);
@@ -444,6 +458,7 @@ export default function Map() {
             })
             .catch(() => {});
       }
+      return rows;
     } catch {
       setOffline(true);
     }
@@ -489,19 +504,44 @@ export default function Map() {
     if (selected && !selected.sample) inspect(selected);
   }, [selected, inspect]);
   async function connect() {
-    const api = await import('@stellar/freighter-api');
-    if (!(await api.isConnected()).isConnected)
-      throw Error('Install Varial / Freighter and select Stellar Testnet to sign.');
-    const access = await api.requestAccess();
-    if (!access.address) throw Error('Wallet access was declined.');
-    const network = await api.getNetwork();
-    if (network.networkPassphrase !== 'Test SDF Network ; September 2015')
-      throw Error('Switch your wallet to Stellar Testnet first.');
-    setWallet(access.address);
-    return access.address;
+    setConnecting(true);
+    try {
+      const address = await connectWallet();
+      setWallet(address);
+      return address;
+    } finally {
+      setConnecting(false);
+    }
+  }
+  const step = (name: Step) => setWork((w) => toStep(w, name));
+  // An account that was never funded does not exist on Testnet, so offer to fund it here.
+  function explain(e: unknown, address?: string) {
+    if ((e as { code?: string }).code === 'unfunded' && address) setUnfunded(address);
+    else setNotice(errorText(e));
+  }
+  async function addFunds() {
+    if (work) return;
+    setWork({ title: 'Funding your wallet', steps: ['Add free test XLM'], at: 0 });
+    try {
+      await fund(unfunded);
+      setUnfunded('');
+      setPostError('');
+      setNotice('Your wallet has test XLM now. Try again.');
+    } catch (e) {
+      setNotice(errorText(e));
+    } finally {
+      setWork(null);
+    }
   }
   async function finish(hash: string) {
-    setBusy('Checking Stellar…');
+    setWork(
+      (w) =>
+        toStep(w, 'Wait for confirmation') ?? {
+          title: 'Checking your transaction',
+          steps: ['Wait for confirmation'],
+          at: 0,
+        },
+    );
     for (let i = 0; i < 18; i++) {
       const result = await api<Pin & { pending?: boolean; failed?: boolean; unknown?: boolean }>(
         'status/' + hash,
@@ -553,93 +593,91 @@ export default function Map() {
   }
   async function tip(p: Pin) {
     if (busy || tipTx || !receipt?.matches) return;
+    let from = wallet;
     try {
-      setBusy('Preparing Testnet tip…');
-      const from = wallet || (await connect());
+      setWork(startWork('Sending your tip', true, !!wallet));
+      from ||= await connect();
+      step('Prepare the transaction');
       const draft = await api<{ xdr: string; to: string; token: string }>('tips', {
         from,
         id: p.id,
       });
       if (draft.to !== p.author) throw Error('Recipient mismatch.');
-      setBusy('Check the destination and amount in your wallet…');
-      const { signTransaction } = await import('@stellar/freighter-api');
-      const approved = await signTransaction(draft.xdr, {
-        networkPassphrase: 'Test SDF Network ; September 2015',
-        address: from,
-      });
-      if (!approved.signedTxXdr) throw Error('Tip cancelled.');
-      const { tx } = await api<{ tx: string }>('tips', {
-        signed: approved.signedTxXdr,
-        token: draft.token,
-      });
+      step('Approve in your wallet');
+      const signed = await sign(draft.xdr, from);
+      step('Send to Stellar');
+      const { tx } = await api<{ tx: string }>('tips', { signed, token: draft.token });
       setTipTx(tx);
       setTipState('Pending');
-      setBusy('Confirming tip…');
+      step('Wait for confirmation');
       for (let i = 0; i < 15; i++) {
         await new Promise((resolve) => setTimeout(resolve, 1800));
         const { status } = await api<{ status: string }>('tips/' + tx);
         if (status !== 'NOT_FOUND') {
           setTipState(status === 'SUCCESS' ? 'Confirmed' : 'Failed');
+          setNotice(
+            status === 'SUCCESS' ? 'Tip confirmed on Stellar.' : 'The tip did not go through.',
+          );
           return;
         }
       }
+      setNotice('Still waiting for Testnet. Use View tip to check it.');
     } catch (e) {
-      setNotice(errorText(e));
+      explain(e, from);
     } finally {
-      setBusy('');
+      setWork(null);
     }
   }
   async function post(response?: 'Confirm' | 'Dispute') {
     if (busy || pending || (!response && !allowed)) return;
+    const withWallet = !!response || signed;
+    let author = withWallet ? wallet : undefined;
     try {
       setPostError('');
       setConfirmedId('');
-      setBusy('Preparing report…');
-      const author = response || signed ? wallet || (await connect()) : undefined;
+      setUnfunded('');
+      setNotice('');
+      setWork(
+        startWork(
+          response
+            ? 'Publishing your response'
+            : withWallet
+              ? 'Publishing your signed pin'
+              : 'Publishing your pin as a guest',
+          withWallet,
+          !!wallet,
+        ),
+      );
+      if (withWallet) author ||= await connect();
       const requestId = crypto.randomUUID();
       localStorage.setItem('gistpin:request-id', requestId);
-      if (!response && !signed) localStorage.setItem('gistpin:pending-owner', crypto.randomUUID());
-      let result = await api<Draft>(
-        'posts',
+      if (!withWallet) localStorage.setItem('gistpin:pending-owner', crypto.randomUUID());
+      const tx = await publish(
         response
-          ? { category: response, parent: live?.id, author, requestId }
+          ? { category: response, parent: live?.id, requestId }
           : {
               text,
               requestId,
               ownerKey: localStorage.getItem('gistpin:pending-owner'),
               category,
               ttl,
-              author,
               lat: preview?.point[0],
               lon: preview?.point[1],
               placement,
               kind,
               sharePrecise: precise && consent === key,
             },
+        author,
+        step,
       );
-      if (result.xdr) {
-        setBusy('Review in your wallet…');
-        const { signTransaction } = await import('@stellar/freighter-api');
-        const signature = await signTransaction(result.xdr, {
-          networkPassphrase: 'Test SDF Network ; September 2015',
-          address: author,
-        });
-        if (!signature.signedTxXdr) throw Error('Signature declined. Nothing sent.');
-        result = await api<Draft>('posts', {
-          signed: signature.signedTxXdr,
-          token: result.token,
-          requestId,
-        });
-      }
-      setPending(result.tx);
-      localStorage.setItem('pending-tx', result.tx);
-      await finish(result.tx);
+      setPending(tx);
+      localStorage.setItem('pending-tx', tx);
+      await finish(tx);
     } catch (e) {
-      const message = 'Publication unconfirmed. ' + errorText(e);
-      if (!response) setPostError(message);
-      setNotice(message);
+      if (!response) setPostError(errorText(e));
+      explain(e, author);
     } finally {
-      setBusy('');
+      setWork(null);
     }
   }
   // Send the wording with its link, so whoever receives it can check for a newer version.
@@ -689,12 +727,13 @@ export default function Map() {
     setSigned(!!wallet);
   };
   const expires = live ? live.expires - now : 0;
-  const blocked = !!busy || !!pending;
+  const blocked = busy || !!pending;
+  const loadingFeed = !loaded && !examples;
   return (
     <div className={'shell ' + (mobileMap ? 'mapMode' : '') + (compose ? ' composing' : '')}>
       <header>
         <button
-          disabled={!!busy}
+          disabled={busy}
           className="brand"
           onClick={() => {
             history.replaceState(null, '', location.pathname);
@@ -733,7 +772,7 @@ export default function Map() {
           className="timelineLink"
           aria-label="My timeline"
           title="My timeline"
-          disabled={!!busy}
+          disabled={busy}
           onClick={() => {
             request.current++;
             setLocationBusy(false);
@@ -766,14 +805,15 @@ export default function Map() {
         <button
           className="outline wallet"
           title={wallet ? 'Disconnect wallet' : 'Connect wallet'}
+          disabled={connecting || busy}
           onClick={() =>
             wallet
               ? (setWallet(''), setSigned(false))
               : connect().catch((e) => setNotice(errorText(e)))
           }
         >
-          <Wallet size={17} />
-          {wallet ? short(wallet) : 'Connect wallet'}
+          {connecting ? <LoaderCircle className="spin" size={17} /> : <Wallet size={17} />}
+          {connecting ? 'Connecting…' : wallet ? short(wallet) : 'Connect wallet'}
         </button>
         <button className="primary new" onClick={add} disabled={blocked}>
           <Plus size={19} />
@@ -783,22 +823,17 @@ export default function Map() {
       <main>
         <aside>
           {offline && <p className="warn">Index offline · reconnecting</p>}
-          {busy && (
-            <p className="progress" role="status">
-              <LoaderCircle className="spin" size={18} />
-              {busy}
-            </p>
-          )}
           {pending && !busy && (
             <div className="warn">
               <a href={explorer(pending)} target="_blank" rel="noreferrer">
                 Pending transaction ↗
               </a>
               <button
+                className="link"
                 onClick={() =>
                   finish(pending)
                     .catch((e) => setNotice(errorText(e)))
-                    .finally(() => setBusy(''))
+                    .finally(() => setWork(null))
                 }
               >
                 Recheck
@@ -821,7 +856,7 @@ export default function Map() {
             <Timeline wallet={wallet} now={now} open={open} close={() => setTimeline(false)} />
           ) : compose ? (
             <div className="panel">
-              <button className="back" onClick={() => setCompose(false)} disabled={!!busy}>
+              <button className="back" onClick={() => setCompose(false)} disabled={busy}>
                 <ArrowLeft size={17} />
                 Back to feed
               </button>
@@ -903,7 +938,10 @@ export default function Map() {
                     </button>
                   ))}
                 </div>
-                <p>
+                <p className={placement === 'device' && locationBusy ? 'loading' : ''}>
+                  {placement === 'device' && locationBusy && (
+                    <LoaderCircle className="spin" size={16} />
+                  )}
                   {placement === 'approximate'
                     ? 'Only the shaded area’s center is shared. Pan to change areas.'
                     : placement === 'device'
@@ -970,8 +1008,8 @@ export default function Map() {
                 disabled={blocked || !text.trim() || offline || locationBusy || !allowed}
                 onClick={() => post()}
               >
-                <MapPin size={18} />
-                Publish on Testnet
+                {busy ? <LoaderCircle className="spin" size={18} /> : <MapPin size={18} />}
+                {busy ? 'Publishing…' : 'Publish on Testnet'}
               </button>
               {postError && (
                 <p className="warn" role="alert">
@@ -983,7 +1021,7 @@ export default function Map() {
             <div className="panel detail">
               <button
                 className="back"
-                disabled={!!busy}
+                disabled={busy}
                 onClick={() => {
                   select(null);
                   history.replaceState(null, '', location.pathname);
@@ -1027,7 +1065,18 @@ export default function Map() {
                       minute: '2-digit',
                     })}
                   </div>
-                  <Lifecycle pin={live} wallet={wallet} onChange={reload} />
+                  <Lifecycle
+                    key={'lifecycle-' + live.id}
+                    pin={live}
+                    wallet={wallet}
+                    blocked={blocked}
+                    setWork={setWork}
+                    onChange={async (message) => {
+                      const updated = (await reload())?.find((p) => p.id === live.id);
+                      if (updated) inspect(updated);
+                      setNotice(message);
+                    }}
+                  />
                   {!receipt?.hidden && !live.bundled && (
                     <Conversation key={live.id} pin={live} now={now} onChange={reload} />
                   )}
@@ -1038,7 +1087,11 @@ export default function Map() {
                     }
                   >
                     <strong>
-                      <ShieldCheck size={19} />
+                      {checking ? (
+                        <LoaderCircle className="spin" size={19} />
+                      ) : (
+                        <ShieldCheck size={19} />
+                      )}
                       {checking
                         ? 'Checking Stellar…'
                         : receipt?.hidden
@@ -1167,7 +1220,8 @@ export default function Map() {
                     </select>
                   </label>
                 </div>
-                <p className="muted">
+                <p className={'muted ' + (locationBusy ? 'loading' : '')}>
+                  {locationBusy && <LoaderCircle className="spin" size={16} />}
                   {locationBusy
                     ? 'Finding your location…'
                     : geoError ||
@@ -1225,7 +1279,8 @@ export default function Map() {
                 </Link>
                 <div className="feedTitle">
                   <strong>
-                    {examples ? 'Sample pins' : 'Active pins'} · {visible.length}
+                    {examples ? 'Sample pins' : 'Active pins'} ·{' '}
+                    {loadingFeed ? '…' : visible.length}
                   </strong>
                   <button className="link" onClick={toggleExamples}>
                     {examples ? 'Show live feed' : 'Explore samples'}
@@ -1273,7 +1328,8 @@ export default function Map() {
                     <ChevronRight size={17} />
                   </button>
                 ))}
-                {!visible.length && (
+                {loadingFeed && <Skeleton label="Loading pins" />}
+                {!visible.length && !loadingFeed && (
                   <div className="empty">
                     <Radio size={30} />
                     <h3>No pins here yet</h3>
@@ -1318,6 +1374,8 @@ export default function Map() {
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               eventHandlers={{
+                loading: () => setTilesLoading(true),
+                load: () => setTilesLoading(false),
                 tileerror: () => setTilesFailed(true),
                 tileload: () => setTilesFailed(false),
               }}
@@ -1462,7 +1520,11 @@ export default function Map() {
             </button>
           )}
           <div className="mapLabel">
-            <Compass size={17} />
+            {locationBusy || tilesLoading ? (
+              <LoaderCircle className="spin" size={17} aria-label="Loading map" />
+            ) : (
+              <Compass size={17} />
+            )}
             {locationBusy
               ? 'Finding your location…'
               : compose
@@ -1485,7 +1547,9 @@ export default function Map() {
                         ? 'Device accuracy ±' + fix.accuracy + ' m'
                         : place === 'Choose area'
                           ? 'Choose an area'
-                          : 'Testnet · ' + visible.length + ' nearby'}
+                          : loadingFeed
+                            ? 'Loading pins…'
+                            : 'Testnet · ' + visible.length + ' nearby'}
           </div>
 
           {tilesFailed && <div className="tileError">Map tiles unavailable · feed still works</div>}
@@ -1531,13 +1595,31 @@ export default function Map() {
         {mobileMap ? <List size={17} /> : <MapIcon size={17} />}
         {mobileMap ? (compose ? 'Write' : 'Feed') : 'Map'}
       </button>
-      {notice && (
+      {work && <Working work={work} />}
+      {unfunded && !work && (
+        <section className="working" role="alert">
+          <strong>This wallet has no test XLM yet</strong>
+          <p>
+            Nothing was published. Stellar needs a small fee, so {short(unfunded)} needs test XLM
+            first. It’s free and has no real value.
+          </p>
+          <div className="actions">
+            <button className="primary" onClick={addFunds}>
+              Get free test XLM
+            </button>
+            <button className="link" onClick={() => setUnfunded('')}>
+              Not now
+            </button>
+          </div>
+        </section>
+      )}
+      {notice && !work && !unfunded && (
         <button className="toast" role="status" onClick={() => setNotice('')}>
           {notice}
           <X size={16} />
         </button>
       )}
-      {confirmedId && !notice && (
+      {confirmedId && !notice && !work && (
         <a
           className="toast"
           style={{ display: 'flex', alignItems: 'center', gap: 8 }}

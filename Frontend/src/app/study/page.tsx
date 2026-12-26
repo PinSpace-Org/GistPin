@@ -2,6 +2,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
 export default function Study() {
   const [start] = useState(() => Date.now());
   const [choice, setChoice] = useState('');
@@ -10,7 +11,9 @@ export default function Study() {
   const [consent, setConsent] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
   async function send() {
+    setSending(true);
     try {
       const response = await fetch('/api/study', {
         method: 'POST',
@@ -28,6 +31,8 @@ export default function Study() {
       setDone(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setSending(false);
     }
   }
   return (
@@ -80,8 +85,9 @@ export default function Study() {
             />{' '}
             I agree to share this anonymous answer for product research.
           </label>
-          <button className="studySubmit" disabled={!choice || !consent} onClick={send}>
-            Send feedback
+          <button className="studySubmit" disabled={!choice || !consent || sending} onClick={send}>
+            {sending && <LoaderCircle className="spin" size={18} />}
+            {sending ? 'Sending…' : 'Send feedback'}
           </button>
           {error && <p role="alert">{error}</p>}
         </>

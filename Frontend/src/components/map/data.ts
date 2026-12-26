@@ -97,7 +97,11 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   if (!res.headers.get('content-type')?.includes('application/json'))
     throw Error('Local index unavailable. Start the full demo server.');
   const data = await res.json();
-  if (!res.ok) throw Error(data.error || 'Unable to reach the index.');
+  if (!res.ok)
+    throw Object.assign(Error(data.error || 'Unable to reach the index.'), {
+      status: res.status,
+      code: data.code as string | undefined,
+    });
   return data;
 }
 export async function fingerprint(p: Pin, text = p.text) {
