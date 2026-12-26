@@ -1,5 +1,6 @@
 const { owner, revision, collect } = require('./lifecycle.cjs');
 const store = require('./store.cjs');
+const area = require('./area.cjs');
 const { GeoService } = require('../dist/geo/geo.service');
 const { Keypair, TransactionBuilder } = require('./sdk.cjs');
 const { randomUUID } = require('node:crypto');
@@ -296,6 +297,9 @@ function makeApp(file = path.join(__dirname, '../.orbit.sqlite'), connectionStri
     res.json(await job);
   });
   require('./tips.cjs')(app, find, verify, requireInput, db);
+  app.get('/api/area', (req, res) =>
+    res.json(process.env.VERCEL ? area(req.headers) : { missing: true }),
+  );
   app.get('/api/status/:tx', async (req, res) => res.json(await settle(req.params.tx)));
   app.get('/api/recover/:id', async (req, res) => {
     const prior = await db.one('SELECT tx FROM submissions WHERE request_id=?', req.params.id);

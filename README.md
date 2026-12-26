@@ -59,7 +59,7 @@ flowchart LR
 
 **Many people posting at once.** The contract numbers pins in sequence, and a Soroban transaction must declare the storage it will touch. When several posts reached the same ledger, only the first succeeded. GistPin now declares the next ten slots as well, so they can all succeed. Guest posts that still miss are rebuilt and sent again, up to five attempts.
 
-**Location.** The default shares only the centre of a map cell. Sharing a precise spot needs explicit consent, because it stays public after the pin expires. If you don't allow location, the map opens on the latest active pin or on labelled samples.
+**Location.** The default shares only the centre of a map cell. Sharing a precise spot needs explicit consent, because it stays public after the pin expires. If you don't allow location, the map opens on the latest active pin or on labelled samples. If you choose **Near me** and your device can't find a position, the map opens on the approximate area of your network connection. That area is not stored and is never used as your device location when you place a pin.
 
 ## Proof on Testnet
 
